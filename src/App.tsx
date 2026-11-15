@@ -33,6 +33,7 @@ const Budget      = lazy(() => import('./pages/Budget'));
 const Flashcards  = lazy(() => import('./pages/Flashcards'));
 const SquadJoinPage = lazy(() => import('./pages/SquadJoinPage'));
 const News        = lazy(() => import('./pages/News'));
+const Premium     = lazy(() => import('./pages/Premium'));
 
 const About    = lazy(() => import('./pages/public/About'));
 const Features = lazy(() => import('./pages/public/Features'));
@@ -185,6 +186,7 @@ function MainApp() {
             <Route path="budget"      element={<Budget />} />
             <Route path="flashcards"  element={<Flashcards />} />
             <Route path="news"        element={<News />} />
+            <Route path="premium"     element={<Premium />} />
             <Route path="*" element={<Navigate to={ROUTES.app.root} replace />} />
           </Routes>
         </Suspense>

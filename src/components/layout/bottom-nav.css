@@ -1,0 +1,212 @@
+/* src/components/layout/bottom-nav.css
+   Glass bottom navigation + the shell fix that removes the black gap under it.
+   Imported by BottomNav.tsx. Uses #root-prefixed selectors so these rules win
+   over the older .app-shell / .app-scroll rules in index.css and app-shell.css
+   regardless of which stylesheet loads last. */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+:root {
+  --bn-content: 52px;   /* tappable row */
+  --bn-pad: 8px;        /* top and bottom padding */
+  --bn-gap: 0px;        /* lift above the screen edge (tablet/desktop pill only) */
+  --bottom-nav-height: calc(var(--bn-content) + var(--bn-pad) * 2 + env(safe-area-inset-bottom, 0px) + var(--bn-gap));
+
+  --nav-glass-bg: rgba(255, 255, 255, 0.62);
+  --nav-glass-solid: rgba(255, 255, 255, 0.96);
+  --nav-glass-border: rgba(0, 0, 0, 0.08);
+  --nav-glass-highlight: rgba(255, 255, 255, 0.7);
+  --nav-active: #16a34a;
+}
+
+.dark {
+  --nav-glass-bg: rgba(18, 18, 24, 0.55);
+  --nav-glass-solid: rgba(14, 14, 18, 0.97);
+  --nav-glass-border: rgba(255, 255, 255, 0.09);
+  --nav-glass-highlight: rgba(255, 255, 255, 0.10);
+  --nav-active: #4ade80;
+}
+
+/* ── Shell: cover the real screen, no black gap ─────────────────────────────
+   100vh / 100dvh / -webkit-fill-available can all under-report the screen in
+   iOS home-screen apps, which leaves dead space under the nav. A fixed,
+   inset:0 shell always spans the true visible area, whatever the unit does. */
+#root .app-shell {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+/* Theme-aware backdrop so anything that peeks through matches the app
+   (app-shell.css forces #0a0a0a, which would show black in light mode). */
+html body #root,
+html body {
+  background-color: var(--bg-base);
+}
+
+/* Reserve exactly the nav's height (incl. safe area) above the nav.
+   Pages without the nav (inner pages) reserve nothing extra. */
+#root .app-scroll.has-bottom-nav > * {
+  padding-bottom: calc(var(--bottom-nav-height) + 16px);
+}
+#root .app-scroll:not(.has-bottom-nav) > * {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ── Nav bar ────────────────────────────────────────────────────────────── */
+.bn {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 55;
+  isolation: isolate;
+}
+
+.bn-glass {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--nav-glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+  border-top: 1px solid var(--nav-glass-border);
+  box-shadow: inset 0 1px 0 var(--nav-glass-highlight);
+  transform: translateZ(0); /* own compositing layer on iOS */
+}
+
+.bn-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--bn-pad) 12px calc(var(--bn-pad) + env(safe-area-inset-bottom, 0px));
+}
+
+.bn-tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--bn-content);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease;
+}
+
+.bn-tab[data-active="true"] { color: var(--nav-active); }
+
+.bn-tab:focus-visible {
+  outline: 2px solid var(--nav-active);
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+
+.bn-pill {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  right: 4px;
+  height: 40px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), rgba(5, 150, 105, 0.10));
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.bn-icon {
+  position: relative;
+  margin-top: 7px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.28s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.bn-tab[data-active="true"] .bn-icon svg {
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.5));
+}
+
+.bn-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--nav-active);
+}
+
+.bn-label {
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hover only where a real pointer exists, so touch screens never get stuck states. */
+@media (hover: hover) and (pointer: fine) {
+  .bn-tab:hover { color: var(--nav-active); }
+  .bn-tab:hover .bn-icon { transform: translateY(-2px) scale(1.1); }
+}
+
+/* ── Tablet / desktop: floating glass pill ──────────────────────────────── */
+@media (min-width: 768px) {
+  :root { --bn-gap: 16px; }
+
+  .bn {
+    left: 50%;
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    width: min(520px, calc(100vw - 32px));
+    transform: translateX(-50%);
+    border-radius: 28px;
+    overflow: hidden;
+  }
+  .bn-glass {
+    border: 1px solid var(--nav-glass-border);
+    border-radius: 28px;
+    box-shadow: inset 0 1px 0 var(--nav-glass-highlight), 0 12px 32px rgba(0, 0, 0, 0.28);
+  }
+  .bn-inner { padding-bottom: var(--bn-pad); }
+}
+
+/* ── Landscape phones: slimmer bar, icons only ──────────────────────────── */
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 900px) {
+  :root { --bn-content: 44px; --bn-pad: 4px; }
+  .bn-label { display: none; }
+  .bn-pill  { height: 36px; }
+  .bn-icon  { margin-top: 4px; }
+}
+
+/* ── Fallbacks and accessibility ────────────────────────────────────────── */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bn-glass { background: var(--nav-glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bn-glass {
+    background: var(--nav-glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bn-tab, .bn-icon { transition: none; }
+  .bn-tab:hover .bn-icon { transform: none; }
+}

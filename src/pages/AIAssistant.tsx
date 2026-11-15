@@ -21,6 +21,8 @@ import { MAX_AI_ATTACHMENT_MB, ALLOWED_AI_ATTACHMENT_TYPES } from '../services/m
 import { generateId } from '../utils/id';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../routes';
+import { usePremium } from '../hooks/usePremium';
+import PremiumGate from '../components/ui/PremiumGate';
 
 // ── Markdown renderer ─────────────────────────────────────────────────────────
 function renderMarkdown(text: string): string {
@@ -197,7 +199,7 @@ const SUGGESTIONS = [
 ];
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function AIAssistant() {
+function AIAssistantInner() {
   const navigate = useNavigate();
 
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -856,4 +858,12 @@ export default function AIAssistant() {
       </div>
     </div>
   );
+}
+
+// Premium gate: hooks of the inner page only run for premium users.
+export default function AIAssistant() {
+  const { loading, isPremium } = usePremium();
+  if (loading) return <div className="min-h-screen bg-dark-950" />;
+  if (!isPremium) return <PremiumGate title="AI Study Assistant" />;
+  return <AIAssistantInner />;
 }

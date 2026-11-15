@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">STUDIBYTE</string>
+    <string name="title_activity_main">STUDIBYTE</string>
+    <string name="package_name">space.studibyte.app</string>
+    <string name="custom_url_scheme">space.studibyte.app</string>
+</resources>

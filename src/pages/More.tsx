@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { TrendingUp, Timer, ClipboardList, BookOpen, ChevronRight, Sparkles, Star, Brain, Wallet, Layers } from 'lucide-react';
+import { TrendingUp, Timer, ClipboardList, BookOpen, ChevronRight, Sparkles, Star, Brain, Wallet, Layers, Crown } from 'lucide-react';
 import { useStore } from '../hooks/useStore';
 import { calculateGPA, getGPAClass } from '../utils/gpa';
 import { useMemo } from 'react';
@@ -7,8 +7,20 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../routes';
 import { useDueFlashcardCount } from '../hooks/useDueFlashcardCount';
+import { usePremium } from '../hooks/usePremium';
 
 const features = [
+  {
+    id: 'premium',
+    icon: Crown,
+    label: 'Premium',
+    desc: '7-day free trial, then ₦999 a month',
+    color: '#fbbf24',
+    bg: 'rgba(251,191,36,0.1)',
+    border: 'rgba(251,191,36,0.2)',
+    to: ROUTES.app.premium,
+    emoji: '👑',
+  },
   {
     id: 'gpa',
     icon: TrendingUp,
@@ -92,6 +104,17 @@ export default function More() {
   const { gpaCourses, assignments, materials, activeSemester, activeAcademicYear, profile } = useStore();
   const navigate = useNavigate();
   const dueFlashcards = useDueFlashcardCount();
+  const { loading: premiumLoading, isPremium, premiumUntil } = usePremium();
+
+  // Renewal reminder: payments are manual (no auto-renew), so surface expiry here.
+  const daysLeft = premiumUntil ? Math.ceil((premiumUntil.getTime() - Date.now()) / 86400000) : null;
+  const expiringSoon = isPremium && daysLeft !== null && daysLeft <= 3;
+  const lapsed = !premiumLoading && !isPremium && premiumUntil !== null;
+  const premiumDesc = expiringSoon
+    ? `Ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'}. Tap to renew`
+    : lapsed
+      ? 'Your Premium has ended. Renew for ₦999'
+      : '7-day free trial, then ₦999 a month';
   
   const semGPA = useMemo(
     () => gpaCourses.filter(c => c.semester === activeSemester && c.academicYear === activeAcademicYear),
@@ -112,7 +135,8 @@ export default function More() {
     assignments: pendingAssign > 0    ? `${pendingAssign}`  : null,
     materials:   semMaterials > 0     ? `${semMaterials}`   : null,
     timer:       null,
-    ai:          null,
+    ai:          !premiumLoading && !isPremium ? 'PRO' : null,
+    premium:     expiringSoon ? 'Renew' : lapsed ? 'Renew' : isPremium ? 'Active' : null,
     flashcards:  dueFlashcards > 0 ? `${dueFlashcards} due` : null,
   };
 
@@ -232,7 +256,7 @@ export default function More() {
             {/* Text */}
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold text-white">{feat.label}</p>
-              <p className="text-xs text-dark-400 mt-0.5">{feat.desc}</p>
+              <p className="text-xs text-dark-400 mt-0.5">{feat.id === 'premium' ? premiumDesc : feat.desc}</p>
             </div>
 
             {/* Badge + arrow */}

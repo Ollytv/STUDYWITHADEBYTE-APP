@@ -31,6 +31,7 @@ export const ROUTES = {
     budget: '/app/budget',
     flashcards: '/app/flashcards',
     news: '/app/news',
+    premium: '/app/premium',
   },
 } as const;
 
@@ -44,7 +45,7 @@ export const INNER_APP_PATHS: string[] = [
   ROUTES.app.gpa, ROUTES.app.timer, ROUTES.app.assignments,
   ROUTES.app.materials, ROUTES.app.ai, ROUTES.app.import,
   ROUTES.app.examPrep, ROUTES.app.squads, ROUTES.app.budget,
-  ROUTES.app.flashcards,
+  ROUTES.app.flashcards, ROUTES.app.premium,
 ];
 
 // Prefix patterns for dynamic inner-app routes that aren't in the static

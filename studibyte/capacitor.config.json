@@ -1,0 +1,10 @@
+{
+  "appId": "space.studibyte.app",
+  "appName": "STUDIBYTE",
+  "webDir": "dist",
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false
+    }
+  }
+}

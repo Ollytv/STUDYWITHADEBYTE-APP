@@ -17,6 +17,7 @@ import { SemesterSwitcher } from '../components/ui/SemesterSwitcher';
 import { generateId } from '../utils/id';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../routes';
+import { usePremium } from '../hooks/usePremium';
 
 // ── Config ─────────────────────────────────────────────────────────────────
 const TYPE_CONFIG: Record<CourseMaterial['type'], {
@@ -86,6 +87,7 @@ function PreviewModal({ material, onClose }: { material: CourseMaterial; onClose
 export default function Materials() {
   const { materials, addMaterial, deleteMaterial, loadData, activeSemester, activeAcademicYear, classes, currentUser } = useStore();
   const navigate = useNavigate();
+  const { isPremium } = usePremium();
 
   const [showAdd, setShowAdd]           = useState(false);
   const [filterCourse, setFilterCourse] = useState('');
@@ -218,6 +220,11 @@ export default function Materials() {
     const isFileType = form.type === 'pdf' || form.type === 'image';
     const isTextType = form.type === 'note' || form.type === 'link';
 
+    if (isFileType && !isPremium) {
+      setUploadStatus('error');
+      setUploadError('Uploading PDFs and images is a Premium feature.');
+      return;
+    }
     if (isFileType && !selectedFile && !fileDataUrl) {
       setFileError('Please select a file to upload.');
       return;
@@ -317,7 +324,7 @@ export default function Materials() {
 
   const isSaving = uploadStatus === 'uploading' || uploadStatus === 'reading';
   const canSave = form.name.trim() && (
-    ((form.type === 'pdf' || form.type === 'image') && (selectedFile || fileDataUrl)) ||
+    ((form.type === 'pdf' || form.type === 'image') && isPremium && (selectedFile || fileDataUrl)) ||
     ((form.type === 'note' || form.type === 'link') && form.content.trim())
   );
 
@@ -500,7 +507,15 @@ export default function Materials() {
           </div>
 
           {/* File upload zone */}
-          {(form.type === 'pdf' || form.type === 'image') && (
+          {(form.type === 'pdf' || form.type === 'image') && !isPremium && (
+            <div className="bg-dark-800 border border-white/5 rounded-2xl p-4 text-center">
+              <p className="text-sm font-body text-white mb-1">Uploading PDFs and images is Premium</p>
+              <p className="text-xs font-body text-dark-400 mb-3">Notes and links stay free.</p>
+              <Button fullWidth onClick={() => navigate(ROUTES.app.premium)}>See Premium</Button>
+            </div>
+          )}
+
+          {(form.type === 'pdf' || form.type === 'image') && isPremium && (
             <div>
               <p className="text-xs font-body font-semibold text-dark-400 uppercase tracking-wider mb-2">
                 {form.type === 'pdf' ? 'PDF File' : 'Image File'}

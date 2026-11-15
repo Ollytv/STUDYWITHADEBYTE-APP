@@ -9,6 +9,15 @@ service cloud.firestore {
              exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // ── Premium entitlement helper ────────────────────────────────────────
+    // True while entitlements/{uid}.premiumUntil (a Timestamp) is in the future.
+    // Use in any rule you want gated:  allow create: if isPremium() && ...
+    function isPremium() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/entitlements/$(request.auth.uid))
+        && get(/databases/$(database)/documents/entitlements/$(request.auth.uid)).data.premiumUntil > request.time;
+    }
+
     // ── User root document ─────────────────────────────────────────────────
     // Only the authenticated owner can read or write their own user document.
     match /users/{userId} {
@@ -90,6 +99,14 @@ service cloud.firestore {
                     && request.auth.uid in get(/databases/$(database)/documents/squads/$(squadId)).data.memberUids;
         allow write: if false; // Cloud Functions only
       }
+    }
+
+    // ── Premium entitlements ──────────────────────────────────────────────────
+    // Written ONLY by the Bachs webhook (Admin SDK bypasses rules). Never put
+    // premium flags on users/{uid}: the owner can write that document.
+    match /entitlements/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
     }
 
     // ── Default deny — blocks everything not explicitly matched above ───────
