@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ChevronLeft, Crown, Check } from 'lucide-react';
+import { ChevronLeft, Crown, Check, MailWarning } from 'lucide-react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getAuth, sendEmailVerification } from 'firebase/auth';
 import { Button } from '../components/ui/Button';
 import { usePremium } from '../hooks/usePremium';
 import { ROUTES } from '../routes';
@@ -25,7 +26,57 @@ export default function Premium() {
   const [busy, setBusy] = useState<'trial' | 'pay' | null>(null);
   const [error, setError] = useState('');
 
+  // Email verification (checkout requires a verified email)
+  const [emailVerified, setEmailVerified] = useState<boolean>(
+    () => getAuth().currentUser?.emailVerified ?? true
+  );
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState('');
+
   const returned = params.get('checkout'); // 'success' | 'cancelled' | null
+
+  const resendVerification = async () => {
+    const user = getAuth().currentUser;
+    if (!user) return;
+    setVerifyBusy(true);
+    setVerifyMsg('');
+    try {
+      await sendEmailVerification(user);
+      setVerifyMsg(`Verification email sent to ${user.email}. Check your inbox and spam folder.`);
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      setVerifyMsg(
+        code === 'auth/too-many-requests'
+          ? 'Too many requests. Wait a few minutes, then try again.'
+          : 'Could not send the email. Try again later.'
+      );
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  // After the user clicks the link in the email, reload the account and
+  // force a fresh token so the server sees email_verified = true.
+  const checkVerified = async () => {
+    const user = getAuth().currentUser;
+    if (!user) return;
+    setVerifyBusy(true);
+    setVerifyMsg('');
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      if (getAuth().currentUser?.emailVerified) {
+        setEmailVerified(true);
+        setError('');
+      } else {
+        setVerifyMsg('Your email is not verified yet. Open the link in the email, then try again.');
+      }
+    } catch {
+      setVerifyMsg('Could not refresh. Sign out and sign back in.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
 
   const run = async (kind: 'trial' | 'pay') => {
     setError('');
@@ -89,6 +140,36 @@ export default function Premium() {
           </div>
         )}
 
+        {/* Verify email notice (shown only while the email is unverified) */}
+        {!emailVerified && (
+          <motion.div
+            role="alert"
+            className="bg-dark-800 border border-yellow-400/30 rounded-2xl p-4"
+            initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+          >
+            <div className="flex items-start gap-3">
+              <MailWarning size={20} className="text-yellow-400 flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-display font-semibold text-white">Verify your email to pay</p>
+                <p className="text-xs font-body text-dark-400 mt-1">
+                  Open the link we sent to {getAuth().currentUser?.email}, then tap the second button below.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2 mt-3">
+              <Button fullWidth variant="secondary" onClick={resendVerification} disabled={verifyBusy}>
+                Resend verification email
+              </Button>
+              <Button fullWidth variant="secondary" onClick={checkVerified} disabled={verifyBusy}>
+                I have verified my email
+              </Button>
+            </div>
+            {verifyMsg && (
+              <p role="status" className="text-xs font-body text-dark-400 mt-3">{verifyMsg}</p>
+            )}
+          </motion.div>
+        )}
+
         {/* Status */}
         <motion.div
           className="bg-dark-800 border border-white/5 rounded-2xl p-4 flex items-center gap-3"
@@ -147,7 +228,7 @@ export default function Premium() {
             fullWidth
             variant={canStartTrial ? 'secondary' : undefined}
             onClick={() => run('pay')}
-            disabled={loading || busy !== null}
+            disabled={loading || busy !== null || !emailVerified}
           >
             {busy === 'pay' ? 'Opening checkout…' : payLabel}
           </Button>
