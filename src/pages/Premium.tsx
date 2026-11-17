@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, Crown, Check, MailWarning } from 'lucide-react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getAuth, sendEmailVerification } from 'firebase/auth';
@@ -9,6 +9,9 @@ import { usePremium } from '../hooks/usePremium';
 import { ROUTES } from '../routes';
 
 const PRICE_LABEL = '₦999';
+
+// Remembers premiumUntil from before checkout, so we can detect when the payment extended it.
+const PREMIUM_BEFORE_KEY = 'premiumUntilBeforeCheckout';
 
 const PERKS = [
   'AI Study Assistant',
@@ -21,7 +24,7 @@ const formatDate = (d: Date) =>
 
 export default function Premium() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { loading, isPremium, premiumUntil, trialUsed } = usePremium();
   const [busy, setBusy] = useState<'trial' | 'pay' | null>(null);
   const [error, setError] = useState('');
@@ -34,6 +37,28 @@ export default function Premium() {
   const [verifyMsg, setVerifyMsg] = useState('');
 
   const returned = params.get('checkout'); // 'success' | 'cancelled' | null
+
+  // "Access granted" popup: opens once the webhook has extended premiumUntil
+  // beyond what it was before checkout. usePremium() updates live, so this
+  // fires by itself as soon as the payment is confirmed.
+  const [showGranted, setShowGranted] = useState(false);
+
+  useEffect(() => {
+    if (returned !== 'success' || loading || !isPremium || !premiumUntil) return;
+    let before = 0;
+    try {
+      before = Number(sessionStorage.getItem(PREMIUM_BEFORE_KEY) ?? '0') || 0;
+    } catch { /* storage unavailable */ }
+    if (premiumUntil.getTime() > before) {
+      try { sessionStorage.removeItem(PREMIUM_BEFORE_KEY); } catch { /* ignore */ }
+      setShowGranted(true);
+    }
+  }, [returned, loading, isPremium, premiumUntil]);
+
+  const closeGranted = () => {
+    setShowGranted(false);
+    setParams({}, { replace: true }); // remove ?checkout=success from the URL
+  };
 
   const resendVerification = async () => {
     const user = getAuth().currentUser;
@@ -88,6 +113,9 @@ export default function Premium() {
         // usePremium() updates live when the entitlement document changes.
         setBusy(null);
       } else {
+        try {
+          sessionStorage.setItem(PREMIUM_BEFORE_KEY, String(premiumUntil?.getTime() ?? 0));
+        } catch { /* storage unavailable */ }
         const res = await httpsCallable<void, { checkoutUrl: string }>(fns, 'createPremiumCheckout')();
         window.location.assign(res.data.checkoutUrl);
         // Keep the busy state: the browser is navigating away.
@@ -237,6 +265,39 @@ export default function Premium() {
           </p>
         </div>
       </div>
+
+      {/* Access granted popup */}
+      <AnimatePresence>
+        {showGranted && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center px-6"
+            style={{ background: 'rgba(0,0,0,0.7)' }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="granted-title"
+              className="w-full max-w-sm bg-dark-800 border border-white/10 rounded-3xl p-6 text-center"
+              initial={{ scale: 0.92, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }}
+            >
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-dark-700 flex items-center justify-center">
+                <Crown size={26} className="text-yellow-400" />
+              </div>
+              <h2 id="granted-title" className="mt-4 text-xl font-display font-bold text-white">
+                Access granted
+              </h2>
+              <p className="mt-2 text-sm font-body text-dark-400">
+                Payment confirmed. Premium is now active
+                {premiumUntil ? ` until ${formatDate(premiumUntil)}` : ''}.
+              </p>
+              <div className="mt-5">
+                <Button fullWidth onClick={closeGranted}>Continue</Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

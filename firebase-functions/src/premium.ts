@@ -15,8 +15,9 @@
 import { randomUUID } from "node:crypto";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
+import { logger } from "firebase-functions";
 import { defineSecret, defineString } from "firebase-functions/params";
-import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -29,7 +30,7 @@ const bachsApiKey = defineSecret("BACHS_API_KEY");
 
 // Product IDs are not secret, but sandbox and live products differ.
 // Override at deploy time for production: set BACHS_PRODUCT_ID in functions/.env
-const productId = defineString("BACHS_PRODUCT_ID", { default: "prod_c5bb49a9ff89464295dc" });
+const productId = defineString("BACHS_PRODUCT_ID", { default: "prod_bc9fa35ff8f14b4ba92c" });
 
 const TRIAL_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -64,10 +65,11 @@ export const startTrial = onCall(async (request) => {
 });
 
 /** Creates a hosted Bachs checkout for the user's own account and returns its URL. */
-export const createPremiumCheckout = onCall({ secrets: [bachsApiKey] }, async (request) => {
+async function createCheckoutHandler(request: CallableRequest) {
   const { uid, email, name } = requireVerifiedUser(request.auth);
-  const apiKey = bachsApiKey.value();
-  const base = apiKey.startsWith("sk_sandbox_") ? "https://sandbox-api.bachs.io" : "https://api.bachs.io";
+  const apiKey = bachsApiKey.value().trim();
+  const isSandbox = apiKey.startsWith("sk_sandbox_");
+  const base = isSandbox ? "https://sandbox-api.bachs.io" : "https://api.bachs.io";
 
   // Local order first: the webhook matches the payment to this record.
   const orderId = randomUUID();
@@ -80,34 +82,69 @@ export const createPremiumCheckout = onCall({ secrets: [bachsApiKey] }, async (r
   });
 
   // TODO(confirm): field names against https://docs.bachs.io API reference for checkout sessions.
-  const res = await fetch(`${base}/v1/checkout-sessions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": orderId,
-    },
-    body: JSON.stringify({
-      customer: { email, name },
-      product_cart: [{ product_id: productId.value(), quantity: 1 }],
-      reference: orderId,
-      metadata: { user_id: uid, order_id: orderId },
-      success_url: `${SITE}/premium?checkout=success`, // display only; access is granted by the webhook
-      cancel_url: `${SITE}/premium?checkout=cancelled`,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}/v1/checkout-sessions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "User-Agent": "StudiByte-Functions/1.0 (+https://studibyte.space)",
+        "Idempotency-Key": orderId,
+      },
+      body: JSON.stringify({
+        customer: { email, name },
+        product_cart: [{ product_id: productId.value(), quantity: 1 }],
+        reference: orderId,
+        metadata: { user_id: uid, order_id: orderId },
+        success_url: `${SITE}/premium?checkout=success`, // display only; access is granted by the webhook
+        cancel_url: `${SITE}/premium?checkout=cancelled`,
+      }),
+    });
+  } catch (err) {
+    logger.error("createPremiumCheckout: network error calling Bachs", { orderId, base, err: String(err) });
+    await orderRef.update({ status: "failed", error: String(err) });
+    throw new HttpsError("internal", "Could not start checkout. Try again.");
+  }
 
   if (!res.ok) {
-    await orderRef.update({ status: "failed", httpStatus: res.status });
+    // The real reason is in Bachs's response body. Log it (never the API key).
+    const body = (await res.text().catch(() => "")).slice(0, 1000);
+    logger.error("createPremiumCheckout: Bachs rejected the request", {
+      orderId,
+      base,
+      mode: isSandbox ? "sandbox" : "live",
+      productId: productId.value(),
+      httpStatus: res.status,
+      body,
+    });
+    await orderRef.update({ status: "failed", httpStatus: res.status, errorBody: body });
     throw new HttpsError("internal", "Could not start checkout. Try again.");
   }
 
   const session = (await res.json()) as { checkout_id?: string; checkout_url?: string };
   if (!session.checkout_url) {
-    await orderRef.update({ status: "failed" });
+    logger.error("createPremiumCheckout: Bachs response had no checkout_url", {
+      orderId,
+      keys: Object.keys(session ?? {}),
+    });
+    await orderRef.update({ status: "failed", error: "no checkout_url in response" });
     throw new HttpsError("internal", "Could not start checkout. Try again.");
   }
 
   await orderRef.update({ checkoutId: session.checkout_id ?? null });
   return { checkoutUrl: session.checkout_url };
+}
+
+export const createPremiumCheckout = onCall({ secrets: [bachsApiKey] }, async (request) => {
+  try {
+    return await createCheckoutHandler(request);
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    const e = err as Error;
+    logger.error("createPremiumCheckout: unexpected error", { message: String(e?.message ?? err), stack: e?.stack });
+    // TEMPORARY while debugging: show the real message. Change to a generic text once checkout works.
+    throw new HttpsError("internal", `Checkout error: ${e?.message ?? "unknown"}`);
+  }
 });
