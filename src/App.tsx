@@ -5,6 +5,8 @@ import { useNotifications } from './hooks/useNotifications';
 import { ROUTES, PUBLIC_PATHS, ADMIN_PATHS, isInnerAppPath } from './routes';
 import { RequireAdmin } from './components/admin/RequireAdmin';
 import { useAdSense, isAdEligiblePath } from './hooks/useAdSense';
+import { connectUserPresence } from './services/presence';
+import { MessagesUnreadProvider } from './hooks/useMessagesUnread';
 import BottomNav from './components/layout/BottomNav';
 import { NotificationAlert } from './components/ui/NotificationAlert';
 import InstallPrompt from './components/ui/InstallPrompt';
@@ -34,6 +36,7 @@ const Flashcards  = lazy(() => import('./pages/Flashcards'));
 const SquadJoinPage = lazy(() => import('./pages/SquadJoinPage'));
 const News        = lazy(() => import('./pages/News'));
 const Premium     = lazy(() => import('./pages/Premium'));
+const Messages    = lazy(() => import('./pages/Messages'));
 
 const About    = lazy(() => import('./pages/public/About'));
 const Features = lazy(() => import('./pages/public/Features'));
@@ -48,6 +51,7 @@ const GuideDetail  = lazy(() => import('./pages/public/GuideDetail'));
 // Admin — separate from the student auth/onboarding flow entirely.
 const AdminLogin        = lazy(() => import('./pages/admin/AdminLogin'));
 const NotificationsAdmin = lazy(() => import('./pages/admin/NotificationsAdmin'));
+const AdminDashboard     = lazy(() => import('./pages/admin/AdminDashboard'));
 
 export default function App() {
   const { authLoading, currentUser, hasProfile, initAuth, settings } = useStore();
@@ -59,6 +63,11 @@ export default function App() {
     const unsubscribe = initAuth();
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    return connectUserPresence();
+  }, [currentUser?.uid]);
 
   useEffect(() => {
     const t = setTimeout(() => setSplashDone(true), 1500);
@@ -86,6 +95,14 @@ export default function App() {
           <Suspense fallback={<SplashScreen />}>
             <Routes>
               <Route path={ROUTES.adminLogin} element={<AdminLogin />} />
+              <Route
+                path={ROUTES.adminDashboard}
+                element={
+                  <RequireAdmin>
+                    <AdminDashboard />
+                  </RequireAdmin>
+                }
+              />
               <Route
                 path={ROUTES.notificationsAdmin}
                 element={
@@ -161,6 +178,7 @@ function MainApp() {
   const showBottomNav = !isInnerAppPath(location.pathname);
 
   return (
+    <MessagesUnreadProvider>
     <div className="app-shell bg-surface-base">
       <NotificationAlert visible={alert.visible} payload={alert.payload} onDismiss={dismissAlert} />
       <InstallPrompt />
@@ -186,6 +204,7 @@ function MainApp() {
             <Route path="budget"      element={<Budget />} />
             <Route path="flashcards"  element={<Flashcards />} />
             <Route path="news"        element={<News />} />
+            <Route path="messages"    element={<Messages />} />
             <Route path="premium"     element={<Premium />} />
             <Route path="*" element={<Navigate to={ROUTES.app.root} replace />} />
           </Routes>
@@ -194,5 +213,6 @@ function MainApp() {
 
       {showBottomNav && <BottomNav />}
     </div>
+    </MessagesUnreadProvider>
   );
 }

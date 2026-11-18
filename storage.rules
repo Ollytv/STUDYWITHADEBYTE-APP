@@ -2,41 +2,75 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    // ── Premium check (entitlements are written only by the backend) ───────
+    // Cross-service rule: the first deploy asks permission to let Storage rules
+    // read Firestore. Honours the admin switch config/billing.premiumEnforced.
+    function isPremium(uid) {
+      // Free-for-all only when the admin explicitly set premiumEnforced to false.
+      // A missing config document means premium IS enforced.
+      return (firestore.exists(/databases/(default)/documents/config/billing)
+              && firestore.get(/databases/(default)/documents/config/billing).data.get('premiumEnforced', true) == false)
+        || (firestore.exists(/databases/(default)/documents/entitlements/$(uid))
+            && firestore.get(/databases/(default)/documents/entitlements/$(uid)).data.premiumUntil > request.time);
+    }
+
     // ── Avatar uploads ─────────────────────────────────────────────────────
     // Owner-only read/write. Max 5MB. Images only.
-    // Path matches storage.ts: users/{userId}/profile.jpg
+    // Path matches materialStorage.ts: users/{userId}/profile.jpg
     match /users/{userId}/profile.jpg {
-      allow read:  if request.auth != null
-                   && request.auth.uid == userId;
-
+      allow read: if request.auth != null && request.auth.uid == userId;
       allow write: if request.auth != null
                    && request.auth.uid == userId
-                   && request.resource.size  < 5 * 1024 * 1024
+                   && request.resource.size < 5 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
-
-      allow delete: if request.auth != null
-                    && request.auth.uid == userId;
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     // ── Course materials ───────────────────────────────────────────────────
-    // Owner-only read/write. Max 20MB.
+    // Owner-only read/write. Max 25MB (matches MAX_COURSE_MATERIAL_MB in
+    // materialStorage.ts — was 20MB here, out of sync with the client check).
     // MIME allowlist: PDF and images only. No executables, scripts, or archives.
-    // Path matches storage.ts: users/{userId}/materials/{materialId}_{fileName}
+    // Path matches materialStorage.ts: users/{userId}/materials/{materialId}_{fileName}
     match /users/{userId}/materials/{materialId} {
-      allow read:  if request.auth != null
-                   && request.auth.uid == userId;
-
+      allow read: if request.auth != null && request.auth.uid == userId;
       allow write: if request.auth != null
                    && request.auth.uid == userId
-                   && request.resource.size < 20 * 1024 * 1024
+                   && isPremium(userId)
+                   && request.resource.size < 25 * 1024 * 1024
                    && (request.resource.contentType == 'application/pdf'
                        || request.resource.contentType.matches('image/.*'));
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
 
+    // ── AI Study Assistant attachments ─────────────────────────────────────
+    // Owner-only read/write. Max 8MB (matches MAX_AI_ATTACHMENT_MB).
+    // MIME allowlist: PDF and images only — same pattern as course materials,
+    // kept as a separate path so the two features can evolve independently.
+    // Path matches materialStorage.ts: users/{userId}/ai-uploads/{attachmentId}_{fileName}
+    match /users/{userId}/ai-uploads/{attachmentId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null
+                   && request.auth.uid == userId
+                   && isPremium(userId)
+                   && request.resource.size < 8 * 1024 * 1024
+                   && (request.resource.contentType == 'application/pdf'
+                       || request.resource.contentType.matches('image/.*'));
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Public student avatars (chat) are readable only by signed-in StudiByte users.
+    // Uploads stay bound to the owning UID and use a strict image/size allowlist.
+    match /publicProfiles/{userId}/avatar {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+                   && request.auth.uid == userId
+                   && request.resource.size <= 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/(jpeg|png|gif|webp)');
       allow delete: if request.auth != null
                     && request.auth.uid == userId;
     }
 
-    // ── Default deny — blocks all other paths ─────────────────────────────
+    // ── Default deny — blocks all other paths ──────────────────────────────
     match /{allPaths=**} {
       allow read, write: if false;
     }

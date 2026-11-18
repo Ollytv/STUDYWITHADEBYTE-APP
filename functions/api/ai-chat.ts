@@ -10,6 +10,7 @@
 import { Attachment, AttachmentKind, ChatMessage, Env, ProviderError } from './_lib/types';
 import { routeGenerateResponse, routeGenerateVisionResponse } from './_lib/router';
 import { verifyFirebaseToken, AuthError } from './_lib/auth';
+import { requirePremium, PremiumError } from './_lib/entitlement';
 import { checkRateLimit, checkVisionRateLimit, RateLimitError } from './_lib/rateLimit';
 
 
@@ -100,6 +101,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   } catch (err) {
     const status = err instanceof AuthError ? err.status : 401;
     return json(status, { error: friendlyError(status) });
+  }
+
+  // ── Premium gate (the real lock; the screen lock in the app is only UX) ──
+  // Fails closed: if the plan cannot be verified, the request is refused.
+  try {
+    await requirePremium(request, uid, env);
+  } catch (err) {
+    if (err instanceof PremiumError) {
+      return json(403, { error: err.message, code: 'premium_required' });
+    }
+    console.error('[ai-chat] premium check failed:', err);
+    return json(503, { error: 'We could not verify your plan right now. Please try again in a moment.' });
   }
 
   // ── Parse + validate body ──────────────────────────────────────────────

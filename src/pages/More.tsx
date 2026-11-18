@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { TrendingUp, Timer, ClipboardList, BookOpen, ChevronRight, Sparkles, Star, Brain, Wallet, Layers, Crown } from 'lucide-react';
+import { TrendingUp, Timer, ClipboardList, BookOpen, ChevronRight, Sparkles, Star, Brain, Wallet, Layers, Crown, MessageCircle } from 'lucide-react';
 import { useStore } from '../hooks/useStore';
 import { calculateGPA, getGPAClass } from '../utils/gpa';
 import { useMemo } from 'react';
@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../routes';
 import { useDueFlashcardCount } from '../hooks/useDueFlashcardCount';
 import { usePremium } from '../hooks/usePremium';
+import { useMessagesUnread } from '../hooks/useMessagesUnread';
 
 const features = [
   {
@@ -20,6 +21,17 @@ const features = [
     border: 'rgba(251,191,36,0.2)',
     to: ROUTES.app.premium,
     emoji: '👑',
+  },
+  {
+    id: 'messages',
+    icon: MessageCircle,
+    label: 'Messages',
+    desc: 'Chat with classmates and study groups',
+    color: '#4ade80',
+    bg: 'rgba(74,222,128,0.1)',
+    border: 'rgba(74,222,128,0.22)',
+    to: ROUTES.app.messages,
+    emoji: '💬',
   },
   {
     id: 'gpa',
@@ -104,6 +116,7 @@ export default function More() {
   const { gpaCourses, assignments, materials, activeSemester, activeAcademicYear, profile } = useStore();
   const navigate = useNavigate();
   const dueFlashcards = useDueFlashcardCount();
+  const { total: unreadMessages } = useMessagesUnread();
   const { loading: premiumLoading, isPremium, premiumUntil } = usePremium();
 
   // Renewal reminder: payments are manual (no auto-renew), so surface expiry here.
@@ -131,6 +144,7 @@ export default function More() {
   ).length;
 
   const badges: Record<string, string | null> = {
+    messages:    unreadMessages > 0   ? `${unreadMessages} new` : null,
     gpa:         semGPA.length > 0    ? gpa.toFixed(2)      : null,
     assignments: pendingAssign > 0    ? `${pendingAssign}`  : null,
     materials:   semMaterials > 0     ? `${semMaterials}`   : null,
@@ -251,6 +265,12 @@ export default function More() {
             <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 relative"
               style={{ background: `${feat.color}18` }}>
               <feat.icon size={22} style={{ color: feat.color }} />
+              {feat.id === 'messages' && unreadMessages > 0 && (
+                <span className="absolute -top-1 -right-1 flex w-3 h-3">
+                  <span className="absolute inline-flex w-full h-full rounded-full bg-green-400 opacity-75 animate-ping motion-reduce:animate-none" />
+                  <span className="relative inline-flex w-3 h-3 rounded-full bg-green-400 border-2" style={{ borderColor: 'var(--bg-base)' }} />
+                </span>
+              )}
             </div>
 
             {/* Text */}

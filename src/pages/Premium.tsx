@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, Crown, Check, MailWarning } from 'lucide-react';
+import { getApp } from 'firebase/app';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getAuth, sendEmailVerification } from 'firebase/auth';
 import { Button } from '../components/ui/Button';
@@ -25,7 +26,7 @@ const formatDate = (d: Date) =>
 export default function Premium() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { loading, isPremium, premiumUntil, trialUsed } = usePremium();
+  const { loading, isPremium, premiumUntil, trialUsed, paymentsEnabled, premiumEnforced } = usePremium();
   const [busy, setBusy] = useState<'trial' | 'pay' | null>(null);
   const [error, setError] = useState('');
 
@@ -107,7 +108,7 @@ export default function Premium() {
     setError('');
     setBusy(kind);
     try {
-      const fns = getFunctions();
+      const fns = getFunctions(getApp(), 'europe-west2'); // same region as the database
       if (kind === 'trial') {
         await httpsCallable(fns, 'startTrial')();
         // usePremium() updates live when the entitlement document changes.
@@ -127,7 +128,7 @@ export default function Premium() {
     }
   };
 
-  const canStartTrial = !loading && !trialUsed && !isPremium;
+  const canStartTrial = !loading && premiumEnforced && !trialUsed && !isPremium;
   const payLabel = isPremium ? `Add 1 month for ${PRICE_LABEL}` : `Pay ${PRICE_LABEL} for 1 month`;
 
   return (
@@ -209,6 +210,11 @@ export default function Premium() {
           <div className="flex-1 min-w-0">
             {loading ? (
               <p className="text-sm font-body text-dark-400">Checking your plan…</p>
+            ) : !premiumEnforced ? (
+              <>
+                <p className="text-sm font-display font-semibold text-white">Premium is free right now</p>
+                <p className="text-xs font-body text-dark-400">Every feature is open to all students for a limited time.</p>
+              </>
             ) : isPremium && premiumUntil ? (
               <>
                 <p className="text-sm font-display font-semibold text-white">Premium is active</p>
@@ -252,17 +258,26 @@ export default function Premium() {
               {busy === 'trial' ? 'Starting…' : 'Start 7-day free trial'}
             </Button>
           )}
-          <Button
-            fullWidth
-            variant={canStartTrial ? 'secondary' : undefined}
-            onClick={() => run('pay')}
-            disabled={loading || busy !== null || !emailVerified}
-          >
-            {busy === 'pay' ? 'Opening checkout…' : payLabel}
-          </Button>
-          <p className="text-xs font-body text-dark-500 text-center">
-            {PRICE_LABEL} for 30 days. One-time payment, no automatic renewal.
-          </p>
+          {premiumEnforced && paymentsEnabled && (
+            <>
+              <Button
+                fullWidth
+                variant={canStartTrial ? 'secondary' : undefined}
+                onClick={() => run('pay')}
+                disabled={loading || busy !== null || !emailVerified}
+              >
+                {busy === 'pay' ? 'Opening checkout…' : payLabel}
+              </Button>
+              <p className="text-xs font-body text-dark-500 text-center">
+                {PRICE_LABEL} for 30 days. One-time payment, no automatic renewal.
+              </p>
+            </>
+          )}
+          {premiumEnforced && !paymentsEnabled && (
+            <p className="text-xs font-body text-dark-400 text-center">
+              Payments are paused right now. Please check back soon.
+            </p>
+          )}
         </div>
       </div>
 

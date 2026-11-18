@@ -76,6 +76,7 @@ export interface Env {
 
   // Firebase ID token verification
   FIREBASE_PROJECT_ID: string;
+  VITE_FIREBASE_PROJECT_ID: string; // the name wrangler.toml defines and auth.ts reads
 
   // Rate limiting
   AI_RATE_LIMIT_PER_MINUTE: string; // Cloudflare vars are always strings

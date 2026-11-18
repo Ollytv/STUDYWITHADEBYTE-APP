@@ -14,6 +14,7 @@ export const ROUTES = {
   onboarding: '/onboarding',
   adminLogin: '/admin-login',
   notificationsAdmin: '/notificationsAdmin',
+  adminDashboard: '/admin',
   app: {
     root: '/app',
     timetable: '/app/timetable',
@@ -32,6 +33,7 @@ export const ROUTES = {
     flashcards: '/app/flashcards',
     news: '/app/news',
     premium: '/app/premium',
+    messages: '/app/messages',
   },
 } as const;
 
@@ -66,4 +68,4 @@ export function isInnerAppPath(pathname: string): boolean {
 
 // Routes handled entirely outside the student auth/onboarding gates in
 // App.tsx — signing in here does not require or trigger student onboarding.
-export const ADMIN_PATHS: string[] = [ROUTES.adminLogin, ROUTES.notificationsAdmin];
+export const ADMIN_PATHS: string[] = [ROUTES.adminLogin, ROUTES.notificationsAdmin, ROUTES.adminDashboard];

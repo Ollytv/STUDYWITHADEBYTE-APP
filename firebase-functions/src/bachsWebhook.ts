@@ -20,6 +20,7 @@ import { Timestamp, getFirestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
+import { getMessaging } from "firebase-admin/messaging";
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -58,10 +59,11 @@ function verifySignature(header: string | undefined, rawBody: string, secret: st
 }
 
 /**
+ * Finds which user a payment belongs to.
+ * 1) by `reference` = our orders/{id} (set by createPremiumCheckout), then
+ * 2) by metadata.user_id, which works even if the order document was deleted.
  * TODO(confirm payload): open Bachs dashboard -> Developer portal -> a
- * collection.succeeded event and confirm where `reference` and `metadata`
- * appear. Adjust the paths below if needed.
- * createPremiumCheckout sends reference = our orders/{id} and metadata.user_id.
+ * collection.succeeded event and confirm where `reference` and `metadata` appear.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function resolveUserId(event: any): Promise<{ userId: string; orderId: string | null } | null> {
@@ -72,7 +74,10 @@ async function resolveUserId(event: any): Promise<{ userId: string; orderId: str
     if (typeof uid === "string" && uid.length > 0) return { userId: uid, orderId: ref };
   }
   const id = event?.data?.metadata?.user_id ?? event?.data?.checkout?.metadata?.user_id;
-  return typeof id === "string" && id.length > 0 ? { userId: id, orderId: null } : null;
+  const orderFromMeta = event?.data?.metadata?.order_id ?? event?.data?.checkout?.metadata?.order_id;
+  return typeof id === "string" && id.length > 0
+    ? { userId: id, orderId: typeof orderFromMeta === "string" && orderFromMeta ? orderFromMeta : null }
+    : null;
 }
 
 /**
@@ -102,8 +107,48 @@ async function grantPass(eventId: string, userId: string): Promise<"granted" | "
   });
 }
 
+/**
+ * Inbox entry + push for a successful grant. Deterministic doc id makes retries
+ * idempotent. Failures are logged and swallowed: a notification problem must
+ * never turn a successful grant into a 5xx.
+ */
+async function notifyPremiumGranted(userId: string, eventId: string): Promise<void> {
+  try {
+    const ent = await db.doc(`entitlements/${userId}`).get();
+    const until = ent.get("premiumUntil") as Timestamp | undefined;
+    const date = until
+      ? until.toDate().toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" })
+      : "";
+    const title = "Premium activated";
+    const body = date ? `Payment confirmed. Premium is active until ${date}.` : "Payment confirmed. Premium is active.";
+    const notificationId = `premium-${eventId}`;
+
+    await db.doc(`users/${userId}/notifications/${notificationId}`).set({
+      title,
+      body,
+      type: "premium",
+      deepLink: "/app/premium",
+      read: false,
+      createdAt: Timestamp.now(),
+    });
+
+    const devices = await db.collection(`users/${userId}/devices`).get();
+    const tokens = devices.docs
+      .map((d) => d.get("token"))
+      .filter((t): t is string => typeof t === "string" && t.length > 0);
+    if (tokens.length) {
+      await getMessaging().sendEachForMulticast({
+        tokens,
+        data: { notificationId, title, body, deepLink: "/app/premium", type: "premium" },
+      });
+    }
+  } catch (err) {
+    logger.warn("bachsWebhook: notification failed (access was still granted)", { userId, eventId, err: String(err) });
+  }
+}
+
 export const bachsWebhook = onRequest(
-  { secrets: [bachsSecret], cors: false, maxInstances: 5 },
+  { region: "europe-west2", secrets: [bachsSecret], cors: false, maxInstances: 5 },
   async (req, res) => {
     if (req.method !== "POST") {
       res.status(405).send("Method not allowed");
@@ -114,6 +159,7 @@ export const bachsWebhook = onRequest(
     const rawBody = req.rawBody.toString("utf8");
     const signature = req.header("x-bachs-signature-v2");
     if (!verifySignature(signature, rawBody, bachsSecret.value())) {
+      logger.warn("bachsWebhook: invalid signature");
       res.status(400).send("Invalid signature");
       return;
     }
@@ -127,15 +173,39 @@ export const bachsWebhook = onRequest(
         const resolved = await resolveUserId(event);
         if (!resolved) {
           // Retrying cannot fix this, so acknowledge but alert loudly.
-          logger.error("bachsWebhook: collection.succeeded could not be matched to a user", { eventId: event.id });
+          logger.error("bachsWebhook: collection.succeeded could not be matched to a user", {
+            eventId: event.id,
+            dataKeys: Object.keys(event?.data ?? {}),
+          });
           res.status(200).send("OK");
           return;
         }
+
         const result = await grantPass(event.id, resolved.userId);
-        if (resolved.orderId) {
-          await db.doc(`orders/${resolved.orderId}`).update({ status: "paid", paidAt: Timestamp.now() });
+
+        // Bookkeeping only. It must never turn a successful grant into a 5xx,
+        // so a missing or deleted order cannot cause retries or errors.
+        // Only the first delivery marks the order paid, so a retry cannot overwrite paidAt.
+        if (resolved.orderId && result === "granted") {
+          try {
+            await db.doc(`orders/${resolved.orderId}`).set(
+              { uid: resolved.userId, status: "paid", paidAt: Timestamp.now() },
+              { merge: true },
+            );
+          } catch (orderErr) {
+            logger.warn("bachsWebhook: could not update order (access was still granted)", {
+              orderId: resolved.orderId,
+              err: String(orderErr),
+            });
+          }
         }
+
+        if (result === "granted") await notifyPremiumGranted(resolved.userId, event.id);
+
         logger.info("bachsWebhook: processed", { eventId: event.id, userId: resolved.userId, result });
+      } else {
+        // Shows the exact event names Bachs sends, so none is silently missed.
+        logger.info("bachsWebhook: ignored event type", { type: event.type, eventId: event.id });
       }
 
       res.status(200).send("OK");

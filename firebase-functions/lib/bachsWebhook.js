@@ -23,6 +23,7 @@ const firestore_1 = require("firebase-admin/firestore");
 const firebase_functions_1 = require("firebase-functions");
 const params_1 = require("firebase-functions/params");
 const https_1 = require("firebase-functions/v2/https");
+const messaging_1 = require("firebase-admin/messaging");
 if (!(0, app_1.getApps)().length)
     (0, app_1.initializeApp)();
 const db = (0, firestore_1.getFirestore)();
@@ -54,10 +55,11 @@ function verifySignature(header, rawBody, secret) {
     });
 }
 /**
+ * Finds which user a payment belongs to.
+ * 1) by `reference` = our orders/{id} (set by createPremiumCheckout), then
+ * 2) by metadata.user_id, which works even if the order document was deleted.
  * TODO(confirm payload): open Bachs dashboard -> Developer portal -> a
- * collection.succeeded event and confirm where `reference` and `metadata`
- * appear. Adjust the paths below if needed.
- * createPremiumCheckout sends reference = our orders/{id} and metadata.user_id.
+ * collection.succeeded event and confirm where `reference` and `metadata` appear.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function resolveUserId(event) {
@@ -69,7 +71,10 @@ async function resolveUserId(event) {
             return { userId: uid, orderId: ref };
     }
     const id = event?.data?.metadata?.user_id ?? event?.data?.checkout?.metadata?.user_id;
-    return typeof id === "string" && id.length > 0 ? { userId: id, orderId: null } : null;
+    const orderFromMeta = event?.data?.metadata?.order_id ?? event?.data?.checkout?.metadata?.order_id;
+    return typeof id === "string" && id.length > 0
+        ? { userId: id, orderId: typeof orderFromMeta === "string" && orderFromMeta ? orderFromMeta : null }
+        : null;
 }
 /**
  * Atomically: skip already-processed events, extend premiumUntil by PASS_DAYS
@@ -91,7 +96,45 @@ async function grantPass(eventId, userId) {
         return "granted";
     });
 }
-exports.bachsWebhook = (0, https_1.onRequest)({ secrets: [bachsSecret], cors: false, maxInstances: 5 }, async (req, res) => {
+/**
+ * Inbox entry + push for a successful grant. Deterministic doc id makes retries
+ * idempotent. Failures are logged and swallowed: a notification problem must
+ * never turn a successful grant into a 5xx.
+ */
+async function notifyPremiumGranted(userId, eventId) {
+    try {
+        const ent = await db.doc(`entitlements/${userId}`).get();
+        const until = ent.get("premiumUntil");
+        const date = until
+            ? until.toDate().toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" })
+            : "";
+        const title = "Premium activated";
+        const body = date ? `Payment confirmed. Premium is active until ${date}.` : "Payment confirmed. Premium is active.";
+        const notificationId = `premium-${eventId}`;
+        await db.doc(`users/${userId}/notifications/${notificationId}`).set({
+            title,
+            body,
+            type: "premium",
+            deepLink: "/app/premium",
+            read: false,
+            createdAt: firestore_1.Timestamp.now(),
+        });
+        const devices = await db.collection(`users/${userId}/devices`).get();
+        const tokens = devices.docs
+            .map((d) => d.get("token"))
+            .filter((t) => typeof t === "string" && t.length > 0);
+        if (tokens.length) {
+            await (0, messaging_1.getMessaging)().sendEachForMulticast({
+                tokens,
+                data: { notificationId, title, body, deepLink: "/app/premium", type: "premium" },
+            });
+        }
+    }
+    catch (err) {
+        firebase_functions_1.logger.warn("bachsWebhook: notification failed (access was still granted)", { userId, eventId, err: String(err) });
+    }
+}
+exports.bachsWebhook = (0, https_1.onRequest)({ region: "europe-west2", secrets: [bachsSecret], cors: false, maxInstances: 5 }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("Method not allowed");
         return;
@@ -100,6 +143,7 @@ exports.bachsWebhook = (0, https_1.onRequest)({ secrets: [bachsSecret], cors: fa
     const rawBody = req.rawBody.toString("utf8");
     const signature = req.header("x-bachs-signature-v2");
     if (!verifySignature(signature, rawBody, bachsSecret.value())) {
+        firebase_functions_1.logger.warn("bachsWebhook: invalid signature");
         res.status(400).send("Invalid signature");
         return;
     }
@@ -111,15 +155,35 @@ exports.bachsWebhook = (0, https_1.onRequest)({ secrets: [bachsSecret], cors: fa
             const resolved = await resolveUserId(event);
             if (!resolved) {
                 // Retrying cannot fix this, so acknowledge but alert loudly.
-                firebase_functions_1.logger.error("bachsWebhook: collection.succeeded could not be matched to a user", { eventId: event.id });
+                firebase_functions_1.logger.error("bachsWebhook: collection.succeeded could not be matched to a user", {
+                    eventId: event.id,
+                    dataKeys: Object.keys(event?.data ?? {}),
+                });
                 res.status(200).send("OK");
                 return;
             }
             const result = await grantPass(event.id, resolved.userId);
-            if (resolved.orderId) {
-                await db.doc(`orders/${resolved.orderId}`).update({ status: "paid", paidAt: firestore_1.Timestamp.now() });
+            // Bookkeeping only. It must never turn a successful grant into a 5xx,
+            // so a missing or deleted order cannot cause retries or errors.
+            // Only the first delivery marks the order paid, so a retry cannot overwrite paidAt.
+            if (resolved.orderId && result === "granted") {
+                try {
+                    await db.doc(`orders/${resolved.orderId}`).set({ uid: resolved.userId, status: "paid", paidAt: firestore_1.Timestamp.now() }, { merge: true });
+                }
+                catch (orderErr) {
+                    firebase_functions_1.logger.warn("bachsWebhook: could not update order (access was still granted)", {
+                        orderId: resolved.orderId,
+                        err: String(orderErr),
+                    });
+                }
             }
+            if (result === "granted")
+                await notifyPremiumGranted(resolved.userId, event.id);
             firebase_functions_1.logger.info("bachsWebhook: processed", { eventId: event.id, userId: resolved.userId, result });
+        }
+        else {
+            // Shows the exact event names Bachs sends, so none is silently missed.
+            firebase_functions_1.logger.info("bachsWebhook: ignored event type", { type: event.type, eventId: event.id });
         }
         res.status(200).send("OK");
     }

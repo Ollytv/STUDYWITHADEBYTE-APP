@@ -48,9 +48,10 @@ function renderMarkdown(text: string): string {
       html += '</table></div>';
       return html;
     })
-    .replace(/^[ \t]*[-*] (.+)$/gm, '<li>$1</li>')
-    .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
-    .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
+    .replace(/(?:^[ \t]*[-*] .+(?:\n\s*)?)+/gm, block =>
+      `<ul>${block.split('\n').filter(l => l.trim()).map(l => `<li>${l.replace(/^[ \t]*[-*] /, '')}</li>`).join('')}</ul>\n`)
+    .replace(/(?:^\d+\. .+(?:\n\s*)?)+/gm, block =>
+      `<ol>${block.split('\n').filter(l => l.trim()).map(l => `<li>${l.replace(/^\d+\. /, '')}</li>`).join('')}</ol>\n`)
     .replace(/^### (.+)$/gm, '<h3 class="ai-h3">$1</h3>')
     .replace(/^## (.+)$/gm,  '<h2 class="ai-h2">$1</h2>')
     .replace(/^# (.+)$/gm,   '<h1 class="ai-h1">$1</h1>')
@@ -134,7 +135,7 @@ function MessageBubble({ msg }: { msg: ChatMessage }) {
           ? <User size={14} className="text-green-400" />
           : <Bot  size={14} className="text-purple-400" />}
       </div>
-      <div className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm font-body leading-relaxed
+      <div className={`max-w-[88%] min-w-0 rounded-2xl px-4 py-3 text-sm font-body leading-relaxed
         ${isUser
           ? 'bg-green-500/15 border border-green-500/20 text-white rounded-tr-sm'
           : msg.error
@@ -545,12 +546,15 @@ function AIAssistantInner() {
   const isEmpty  = messages.length === 0;
 
   return (
-    <div className="flex flex-col h-screen bg-dark-950 relative overflow-hidden">
+    <div className="fixed inset-0 flex flex-col bg-dark-950 overflow-hidden">
 
       {/* ── INLINE STYLES for markdown ──────────────────────────────────── */}
       <style>{`
         .ai-content p, .ai-p       { margin: 0.4em 0; line-height: 1.65; }
-        .ai-content ul, .ai-content ol { padding-left: 1.4em; margin: 0.5em 0; }
+        .ai-content                { overflow-wrap: anywhere; min-width: 0; }
+        .ai-content ul, .ai-content ol { padding-left: 1.4em; margin: 0.5em 0; list-style-position: outside; }
+        .ai-content ul             { list-style-type: disc; }
+        .ai-content ol             { list-style-type: decimal; }
         .ai-content li             { margin: 0.25em 0; }
         .ai-h1                     { font-size: 1.1em; font-weight: 700; margin: 0.6em 0 0.3em; color: #fff; }
         .ai-h2                     { font-size: 1.05em; font-weight: 700; margin: 0.5em 0 0.25em; color: #e5e7eb; }
@@ -819,7 +823,7 @@ function AIAssistantInner() {
               value={input}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
-              placeholder={stagedFile ? 'Ask about this file…' : 'Ask anything about your studies…'}
+              placeholder={stagedFile ? 'Ask about this file…' : 'Ask about your studies…'}
               rows={1}
               disabled={loading || analyzing}
               className="w-full max-w-full bg-dark-800 border border-white/10 rounded-2xl text-white font-body

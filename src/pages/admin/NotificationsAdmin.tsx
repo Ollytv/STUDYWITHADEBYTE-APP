@@ -127,6 +127,12 @@ export default function NotificationsAdmin() {
         <div className="flex items-center gap-3">
           {user?.email && <span className="text-[11px] text-dark-500 hidden sm:inline">{user.email}</span>}
           <button
+            onClick={() => navigate(ROUTES.adminDashboard)}
+            className="text-[11px] font-bold text-dark-400 hover:text-white transition-colors"
+          >
+            Dashboard
+          </button>
+          <button
             onClick={handleLogout}
             className="flex items-center gap-1.5 text-[11px] font-bold text-dark-400 hover:text-red-400 transition-colors"
           >

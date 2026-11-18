@@ -6,6 +6,7 @@ import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
 import { getMessaging, isSupported } from 'firebase/messaging';
 import { getFunctions } from 'firebase/functions';
+import { getDatabase } from 'firebase/database';
 
 // ── Environment variable validation ──────────────────────────────────────────
 // Fail loudly at startup if any required variable is missing.
@@ -46,6 +47,9 @@ export const auth      = getAuth(app);
 export const db        = getFirestore(app);
 export const storage   = getStorage(app);
 export const functions = getFunctions(app);
+export const realtimeDb = import.meta.env.VITE_FIREBASE_DATABASE_URL
+  ? getDatabase(app, import.meta.env.VITE_FIREBASE_DATABASE_URL)
+  : null;
 
 // Analytics only runs in a real browser context (not SSR, not Node test runners)
 export const analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;

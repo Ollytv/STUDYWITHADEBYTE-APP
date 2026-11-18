@@ -16,6 +16,7 @@ import { ROUTES } from '../routes';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db, auth } from '../services/firebase';
 import { TodaysBytes } from '../components/TodaysBytes';
+import MessagesButton from '../components/MessagesButton';
 import { CampusPulseCard } from '../components/news/CampusPulseCard';
 import { setByteCompleted } from '../services/examService';
 import { localDateISO } from '../utils/localDate';
@@ -210,6 +211,9 @@ export default function Dashboard() {
             </div>
 
             <div className="flex items-center gap-3">
+              {/* Messages */}
+              <MessagesButton />
+
               {/* Notification bell */}
               <motion.button
                 onClick={() => setShowNotifications(true)}

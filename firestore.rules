@@ -9,15 +9,6 @@ service cloud.firestore {
              exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // ── Premium entitlement helper ────────────────────────────────────────
-    // True while entitlements/{uid}.premiumUntil (a Timestamp) is in the future.
-    // Use in any rule you want gated:  allow create: if isPremium() && ...
-    function isPremium() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/entitlements/$(request.auth.uid))
-        && get(/databases/$(database)/documents/entitlements/$(request.auth.uid)).data.premiumUntil > request.time;
-    }
-
     // ── User root document ─────────────────────────────────────────────────
     // Only the authenticated owner can read or write their own user document.
     match /users/{userId} {
@@ -30,7 +21,8 @@ service cloud.firestore {
       match /{subcollection}/{docId} {
         allow read, write: if request.auth != null
                            && request.auth.uid == userId
-                           && subcollection != 'notifications';
+                           && subcollection != 'notifications'
+                           && subcollection != 'chatRateLimits';
       }
 
       // ── Notification Center inbox ────────────────────────────────────────
@@ -101,13 +93,176 @@ service cloud.firestore {
       }
     }
 
-    // ── Premium entitlements ──────────────────────────────────────────────────
-    // Written ONLY by the Bachs webhook (Admin SDK bypasses rules). Never put
-    // premium flags on users/{uid}: the owner can write that document.
+    // ── Messaging helpers ─────────────────────────────────────────────────────
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isConversationMember(conversationId) {
+      return signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberUids;
+    }
+
+    // ── Public student profiles ───────────────────────────────────────────────
+    // Readable by any signed-in student (username search). Writable only by the
+    // owner, with validated fields, and only alongside the matching username claim.
+    match /publicProfiles/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'displayName', 'biography', 'institution', 'institutionVisible', 'avatarUrl', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['uid', 'username', 'displayName', 'biography', 'institution', 'institutionVisible', 'avatarUrl', 'updatedAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.biography is string
+        && request.resource.data.biography.size() <= 160
+        && request.resource.data.institution is string
+        && request.resource.data.institution.size() <= 80
+        && request.resource.data.institutionVisible is bool
+        && request.resource.data.avatarUrl is string
+        && (request.resource.data.avatarUrl == '' || request.resource.data.avatarUrl.matches('^https://.*'))
+        && request.resource.data.avatarUrl.size() <= 2048
+        && request.resource.data.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/usernameClaims/$(request.resource.data.username)).data.uid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // ── Username claims (uniqueness) ─────────────────────────────────────────
+    match /usernameClaims/{username} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username == username;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ── Connections ───────────────────────────────────────────────────────────
+    // Created by the sendConnectionRequest Cloud Function. Clients may only
+    // accept/reject (recipient) or cancel (sender) a pending request.
+    match /connections/{connectionId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
+      allow create, delete: if false;
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberUids
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && (
+          (request.resource.data.status in ['accepted', 'rejected'] && request.auth.uid != resource.data.requestedBy)
+          || (request.resource.data.status == 'cancelled' && request.auth.uid == resource.data.requestedBy)
+        );
+    }
+
+    // ── Conversations ─────────────────────────────────────────────────────────
+    // Created and written to by Cloud Functions. A non-owner member may leave a
+    // group by removing only their own uid.
+    match /conversations/{conversationId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
+      allow create, delete: if false;
+      allow update: if signedIn()
+        && resource.data.type == 'group'
+        && request.auth.uid in resource.data.memberUids
+        && resource.data.createdBy != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.memberUids.toSet() == resource.data.memberUids.toSet().difference([request.auth.uid].toSet());
+
+      match /messages/{messageId} {
+        allow read: if isConversationMember(conversationId);
+        allow write: if false; // sendChatMessage Cloud Function only
+      }
+
+      match /reads/{readerId} {
+        allow read: if isConversationMember(conversationId);
+        allow create, update: if isConversationMember(conversationId)
+          && request.auth.uid == readerId
+          && request.resource.data.keys().hasOnly(['uid', 'lastReadAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.lastReadAt == request.time;
+        allow delete: if false;
+      }
+
+      match /typing/{typerId} {
+        allow read: if isConversationMember(conversationId);
+        allow create, update: if isConversationMember(conversationId)
+          && request.auth.uid == typerId
+          && request.resource.data.keys().hasOnly(['uid', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if signedIn() && request.auth.uid == typerId;
+      }
+    }
+
+    // ── Study group invitations (Cloud Functions write) ───────────────────────
+    match /groupInvites/{inviteId} {
+      allow read: if signedIn()
+        && (resource.data.recipientId == request.auth.uid || resource.data.senderId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ── Blocks (private to the blocker; enforced server-side in functions) ────
+    match /blocks/{ownerUid}/users/{blockedUid} {
+      allow read, delete: if signedIn() && request.auth.uid == ownerUid;
+      allow create: if signedIn()
+        && request.auth.uid == ownerUid
+        && blockedUid != ownerUid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == blockedUid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+    }
+
+    // ── Reports (create-only for students, readable by admins) ────────────────
+    match /userReports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporterUid', 'reportedUid', 'reason', 'details', 'status', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reportedUid is string
+        && request.resource.data.reportedUid != request.auth.uid
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 50
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 1000
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // ── Premium entitlements ─────────────────────────────────────────────────
+    // Written ONLY by Cloud Functions (trial, Bachs webhook, admin tools), which
+    // use the Admin SDK and bypass these rules. A student can read only their own.
+    // Never store premium flags on users/{uid}: the owner can write that document.
     match /entitlements/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
     }
+
+    // ── Billing switches (admin dashboard) ───────────────────────────────────
+    // Signed-in students may read config/billing so the app can hide the Pay
+    // button or show "premium is free right now". Only Cloud Functions write it.
+    match /config/{docId} {
+      allow read: if request.auth != null && docId == 'billing';
+      allow write: if false;
+    }
+
+    // ── Admin audit log ──────────────────────────────────────────────────────
+    match /adminAuditLog/{entryId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // orders/ and webhookEvents/ are server-only: the default deny below covers them.
 
     // ── Default deny — blocks everything not explicitly matched above ───────
     match /{document=**} {

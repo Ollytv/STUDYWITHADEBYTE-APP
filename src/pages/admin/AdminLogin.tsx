@@ -17,7 +17,7 @@ export default function AdminLogin() {
 
   // Already an authenticated admin (e.g. refreshed this page) → skip the form.
   useEffect(() => {
-    if (!loading && isAdmin) navigate(ROUTES.notificationsAdmin, { replace: true });
+    if (!loading && isAdmin) navigate(ROUTES.adminDashboard, { replace: true });
   }, [loading, isAdmin, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -33,7 +33,7 @@ export default function AdminLogin() {
     setError(null);
     try {
       await login(email.trim(), password);
-      navigate(ROUTES.notificationsAdmin, { replace: true });
+      navigate(ROUTES.adminDashboard, { replace: true });
     } catch (err: any) {
       setError(err?.message ?? 'Sign-in failed.');
     } finally {

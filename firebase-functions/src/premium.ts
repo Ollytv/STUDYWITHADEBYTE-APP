@@ -18,6 +18,7 @@ import { Timestamp, getFirestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
+import { getBillingConfig } from "./entitlement";
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -32,6 +33,11 @@ const bachsApiKey = defineSecret("BACHS_API_KEY");
 // Override at deploy time for production: set BACHS_PRODUCT_ID in functions/.env
 const productId = defineString("BACHS_PRODUCT_ID", { default: "prod_bc9fa35ff8f14b4ba92c" });
 
+// Runs next to the Firestore database (europe-west2): faster for students, no cross-ocean reads.
+const REGION = "europe-west2";
+const PRICE_NGN = 999; // one month; recorded on each order so the admin revenue view can sum it
+const CHECKOUT_LIMIT = 5;                  // new checkouts allowed per window, per student
+const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
 const TRIAL_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SITE = "https://studibyte.space";
@@ -45,7 +51,7 @@ function requireVerifiedUser(auth: { uid: string; token: Record<string, unknown>
 }
 
 /** One-time 7-day free trial. Written only here (Admin SDK); clients cannot grant it. */
-export const startTrial = onCall(async (request) => {
+export const startTrial = onCall({ region: REGION }, async (request) => {
   const { uid } = requireVerifiedUser(request.auth);
   const ref = db.doc(`entitlements/${uid}`);
 
@@ -64,9 +70,36 @@ export const startTrial = onCall(async (request) => {
   return { premiumUntil: premiumUntil.toMillis() };
 });
 
+/** Simple per-student limiter so the checkout endpoint cannot be spammed (needs no index). */
+async function enforceCheckoutRateLimit(uid: string): Promise<void> {
+  const ref = db.doc(`checkoutRateLimits/${uid}`);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const now = Date.now();
+    const start = (snap.get("windowStart") as Timestamp | undefined)?.toMillis() ?? 0;
+    const count = Number(snap.get("count") ?? 0);
+    if (now - start > CHECKOUT_WINDOW_MS) {
+      tx.set(ref, { windowStart: Timestamp.fromMillis(now), count: 1 });
+      return;
+    }
+    if (count >= CHECKOUT_LIMIT) {
+      throw new HttpsError("resource-exhausted", "Too many checkout attempts. Please wait a few minutes and try again.");
+    }
+    tx.update(ref, { count: count + 1 });
+  });
+}
+
 /** Creates a hosted Bachs checkout for the user's own account and returns its URL. */
 async function createCheckoutHandler(request: CallableRequest) {
   const { uid, email, name } = requireVerifiedUser(request.auth);
+
+  // Admin switch: payments can be turned off from the admin dashboard.
+  const billing = await getBillingConfig();
+  if (!billing.paymentsEnabled) {
+    throw new HttpsError("failed-precondition", "Payments are temporarily unavailable. Please try again later.");
+  }
+  await enforceCheckoutRateLimit(uid);
+
   const apiKey = bachsApiKey.value().trim();
   const isSandbox = apiKey.startsWith("sk_sandbox_");
   const base = isSandbox ? "https://sandbox-api.bachs.io" : "https://api.bachs.io";
@@ -78,6 +111,8 @@ async function createCheckoutHandler(request: CallableRequest) {
     uid,
     status: "pending",
     productId: productId.value(),
+    amount: PRICE_NGN,
+    currency: "NGN",
     createdAt: Timestamp.now(),
   });
 
@@ -98,8 +133,8 @@ async function createCheckoutHandler(request: CallableRequest) {
         product_cart: [{ product_id: productId.value(), quantity: 1 }],
         reference: orderId,
         metadata: { user_id: uid, order_id: orderId },
-        success_url: `${SITE}/premium?checkout=success`, // display only; access is granted by the webhook
-        cancel_url: `${SITE}/premium?checkout=cancelled`,
+        success_url: `${SITE}/app/premium?checkout=success`, // display only; access is granted by the webhook
+        cancel_url: `${SITE}/app/premium?checkout=cancelled`,
       }),
     });
   } catch (err) {
@@ -137,14 +172,14 @@ async function createCheckoutHandler(request: CallableRequest) {
   return { checkoutUrl: session.checkout_url };
 }
 
-export const createPremiumCheckout = onCall({ secrets: [bachsApiKey] }, async (request) => {
+export const createPremiumCheckout = onCall({ region: REGION, secrets: [bachsApiKey] }, async (request) => {
   try {
     return await createCheckoutHandler(request);
   } catch (err) {
     if (err instanceof HttpsError) throw err;
     const e = err as Error;
     logger.error("createPremiumCheckout: unexpected error", { message: String(e?.message ?? err), stack: e?.stack });
-    // TEMPORARY while debugging: show the real message. Change to a generic text once checkout works.
-    throw new HttpsError("internal", `Checkout error: ${e?.message ?? "unknown"}`);
+    // The real reason stays in the server log; students only get a generic message.
+    throw new HttpsError("internal", "Could not start checkout. Try again.");
   }
 });
