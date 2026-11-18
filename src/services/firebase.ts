@@ -39,6 +39,8 @@ const firebaseConfig = {
   storageBucket:     import.meta.env.VITE_FIREBASE_STORAGE_BUCKET     as string,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string,
   appId:             import.meta.env.VITE_FIREBASE_APP_ID              as string,
+  // Optional. Google Analytics only starts when this is set (see `analytics` below).
+  measurementId:     import.meta.env.VITE_FIREBASE_MEASUREMENT_ID      as string | undefined,
 };
 
 const app = initializeApp(firebaseConfig);
@@ -52,7 +54,17 @@ export const realtimeDb = import.meta.env.VITE_FIREBASE_DATABASE_URL
   : null;
 
 // Analytics only runs in a real browser context (not SSR, not Node test runners)
-export const analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;
+// AND only when a measurement ID is configured. Without an ID, the SDK would
+// request a Google Tag Manager script with `id=undefined`, which is useless
+// and is blocked by the Content Security Policy anyway.
+// To turn it on: set VITE_FIREBASE_MEASUREMENT_ID, and add
+//   https://www.googletagmanager.com   to script-src
+//   https://*.google-analytics.com     to connect-src
+// in public/_headers.
+export const analytics =
+  typeof window !== 'undefined' && import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
+    ? getAnalytics(app)
+    : null;
 
 // ── FCM messaging ─────────────────────────────────────────────────────────────
 // FCM is only supported in secure contexts (HTTPS / localhost) with a real
