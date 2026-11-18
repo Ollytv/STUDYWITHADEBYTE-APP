@@ -157,7 +157,18 @@ async function createCheckoutHandler(request) {
         await orderRef.update({ status: "failed", error: "no checkout_url in response" });
         throw new https_1.HttpsError("internal", "Could not start checkout. Try again.");
     }
-    await orderRef.update({ checkoutId: session.checkout_id ?? null });
+    // Diagnostics for "checkout expired": record what Bachs says about this session
+    // (id, status, any created/expiry fields) but never the checkout URL itself.
+    const interesting = {};
+    for (const [k, v] of Object.entries(session)) {
+        if (k === "checkout_url" || k === "url")
+            continue;
+        if (/id|status|expir|created|valid|ttl|mode|currency|amount/i.test(k) && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) {
+            interesting[k] = v;
+        }
+    }
+    firebase_functions_1.logger.info("createPremiumCheckout: session created", { orderId, keys: Object.keys(session), ...interesting, serverTime: new Date().toISOString() });
+    await orderRef.update({ checkoutId: session.checkout_id ?? null, bachsSession: interesting });
     return { checkoutUrl: session.checkout_url };
 }
 exports.createPremiumCheckout = (0, https_1.onCall)({ region: REGION, secrets: [bachsApiKey] }, async (request) => {

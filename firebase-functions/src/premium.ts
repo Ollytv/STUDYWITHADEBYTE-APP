@@ -158,7 +158,7 @@ async function createCheckoutHandler(request: CallableRequest) {
     throw new HttpsError("internal", "Could not start checkout. Try again.");
   }
 
-  const session = (await res.json()) as { checkout_id?: string; checkout_url?: string };
+  const session = (await res.json()) as Record<string, unknown> & { checkout_id?: string; checkout_url?: string };
   if (!session.checkout_url) {
     logger.error("createPremiumCheckout: Bachs response had no checkout_url", {
       orderId,
@@ -168,7 +168,18 @@ async function createCheckoutHandler(request: CallableRequest) {
     throw new HttpsError("internal", "Could not start checkout. Try again.");
   }
 
-  await orderRef.update({ checkoutId: session.checkout_id ?? null });
+  // Diagnostics for "checkout expired": record what Bachs says about this session
+  // (id, status, any created/expiry fields) but never the checkout URL itself.
+  const interesting: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(session)) {
+    if (k === "checkout_url" || k === "url") continue;
+    if (/id|status|expir|created|valid|ttl|mode|currency|amount/i.test(k) && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) {
+      interesting[k] = v;
+    }
+  }
+  logger.info("createPremiumCheckout: session created", { orderId, keys: Object.keys(session), ...interesting, serverTime: new Date().toISOString() });
+
+  await orderRef.update({ checkoutId: session.checkout_id ?? null, bachsSession: interesting });
   return { checkoutUrl: session.checkout_url };
 }
 
