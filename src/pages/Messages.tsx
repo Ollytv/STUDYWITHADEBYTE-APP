@@ -24,6 +24,8 @@ import {
   X,
 } from 'lucide-react';
 import type { Timestamp } from 'firebase/firestore';
+import { useNavigate } from 'react-router-dom';
+import { ROUTES } from '../routes';
 import { useStore } from '../hooks/useStore';
 import './Messages.css';
 import VerifyEmailBanner from '../components/VerifyEmailBanner';
@@ -154,6 +156,7 @@ export default function Messages() {
   const [hasOlderMessages, setHasOlderMessages] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const navigate = useNavigate();
   const [chatSearch, setChatSearch] = useState('');
   const [studentSearch, setStudentSearch] = useState('');
   const [friendSearch, setFriendSearch] = useState('');
@@ -377,6 +380,15 @@ export default function Messages() {
     };
   }, []);
 
+  // While a conversation is open the bottom nav is hidden (like WhatsApp/Telegram),
+  // so the message box always sits at the bottom edge and can never be covered.
+  useEffect(() => {
+    if (!mobileChatOpen) return;
+    const root = document.documentElement;
+    root.classList.add('message-chat-open');
+    return () => root.classList.remove('message-chat-open');
+  }, [mobileChatOpen]);
+
   function showToast(message: string) {
     setToast(message);
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -577,10 +589,13 @@ export default function Messages() {
     <main className="messages-page min-h-full bg-surface-base pb-24 text-content-primary">
       <div className="messages-wrap mx-auto w-full max-w-6xl px-4 pb-8 pt-5 sm:px-6 lg:px-8">
         <header className="mb-5 flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-content-muted">STUDY TOGETHER</p>
-            <h1 className="text-2xl font-black text-content-primary sm:text-3xl">Messages</h1>
-            <p className="mt-1 text-xs text-content-secondary">Find your people. Share the work.</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <button className="message-icon-action" type="button" aria-label="Back" title="Back" onClick={() => navigate(ROUTES.app.more)}><ArrowLeft size={17} /></button>
+            <div className="min-w-0">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-content-muted">STUDY TOGETHER</p>
+              <h1 className="text-2xl font-black text-content-primary sm:text-3xl">Messages</h1>
+              <p className="mt-1 text-xs text-content-secondary">Find your people. Share the work.</p>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {myProfile && <span className="hidden text-xs font-medium text-content-secondary sm:block">@{myProfile.username}</span>}

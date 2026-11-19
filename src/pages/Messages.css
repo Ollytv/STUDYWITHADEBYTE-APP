@@ -159,3 +159,30 @@
  .message-modal-backdrop { padding:10px; }
  .message-form { padding:14px; }
 }
+
+/* ── Phone layout fixes ─────────────────────────────────────────────────────
+   1) The page header no longer slides under the clock/battery (iOS draws the
+      status bar over the page in the installed app).
+   2) While a chat is open the bottom nav is hidden and the chat fills the whole
+      screen, so the message box can never be covered. It still rises above the
+      keyboard and keeps clear of the iPhone home bar. */
+@media (max-width: 720px) {
+  .messages-page .messages-wrap {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 28px) + 12px);
+  }
+
+  html.message-chat-open .bn { display: none !important; }
+
+  html.message-chat-open .message-workspace.mobile-chat-open {
+    top: 0;
+    bottom: var(--message-keyboard-offset, 0px);
+  }
+  /* Keep the chat header clear of the clock and battery. */
+  html.message-chat-open .message-workspace.mobile-chat-open .message-chat-panel {
+    top: env(safe-area-inset-top, 0px);
+  }
+  /* Message box: clear of the home bar, but no extra gap while the keyboard is up. */
+  html.message-chat-open .message-composer {
+    padding-bottom: calc(8px + max(0px, env(safe-area-inset-bottom, 0px) - var(--message-keyboard-offset, 0px)));
+  }
+}
