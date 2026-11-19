@@ -167,7 +167,10 @@
       screen, so the message box can never be covered. It still rises above the
       keyboard and keeps clear of the iPhone home bar. */
 @media (max-width: 720px) {
-  .messages-page .messages-wrap {
+  /* The header (sticky, below) carries the status-bar clearance itself, so it
+     also covers the status bar area while the page scrolls under it. */
+  .messages-page .messages-wrap { padding-top: 0; }
+  .messages-page .messages-wrap > header {
     padding-top: calc(max(env(safe-area-inset-top, 0px), 28px) + 12px);
   }
 
@@ -250,5 +253,36 @@
   .message-tabs button:hover,
   .message-tabs button:active,
   .message-tabs button:hover > svg { transform: none; }
+}
+
+/* ── Sticky header ──────────────────────────────────────────────────────────
+   The "Messages" header stays pinned at the top while the page scrolls. It has
+   a solid background so nothing shows through it, and a soft fade underneath
+   so content slides away smoothly instead of being cut off. */
+.messages-page .messages-wrap { --mw-pad: 1rem; }                      /* = px-4  */
+@media (min-width: 640px)  { .messages-page .messages-wrap { --mw-pad: 1.5rem; } }  /* = sm:px-6 */
+@media (min-width: 1024px) { .messages-page .messages-wrap { --mw-pad: 2rem; } }    /* = lg:px-8 */
+
+.messages-page .messages-wrap > header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-inline: calc(var(--mw-pad) * -1);   /* full width of the page column */
+  padding-inline: var(--mw-pad);
+  padding-bottom: 10px;
+  background: var(--bg-base, #0a0a0a);
+}
+.messages-page .messages-wrap > header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 14px;
+  pointer-events: none;
+  background: linear-gradient(var(--bg-base, #0a0a0a), transparent);
+}
+@media (min-width: 721px) {
+  .messages-page .messages-wrap > header { padding-top: 12px; }
 }
 
