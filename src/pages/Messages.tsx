@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { Timestamp } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ROUTES } from '../routes';
 import { useStore } from '../hooks/useStore';
 import './Messages.css';
@@ -157,6 +158,7 @@ export default function Messages() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
   const [chatSearch, setChatSearch] = useState('');
   const [studentSearch, setStudentSearch] = useState('');
   const [friendSearch, setFriendSearch] = useState('');
@@ -612,6 +614,13 @@ export default function Messages() {
             const Icon = item.icon;
             return (
               <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'is-active' : ''} type="button" onClick={() => { setTab(item.id); setMobileChatOpen(false); setError(''); }}>
+                {tab === item.id && (
+                  <motion.span
+                    layoutId="message-tab-pill"
+                    className="message-tab-pill"
+                    transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
+                  />
+                )}
                 <Icon size={16} />
                 <span className={item.short ? 'hidden sm:inline' : undefined}>{item.label}</span>
                 {item.short && <span className="sm:hidden">{item.short}</span>}
