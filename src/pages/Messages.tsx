@@ -371,14 +371,27 @@ export default function Messages() {
     const update = () => {
       const offset = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
       root.style.setProperty('--message-keyboard-offset', offset > 80 ? `${offset}px` : '0px');
+      // The open chat is pinned to the part of the screen that is actually visible,
+      // so when the keyboard opens the header stays on screen instead of scrolling away.
+      root.style.setProperty('--message-vv-top', `${Math.round(viewport.offsetTop)}px`);
+      root.style.setProperty('--message-vv-height', `${Math.round(viewport.height)}px`);
     };
     update();
-    viewport.addEventListener('resize', update);
+    const onResize = () => {
+      update();
+      // Keep the newest message in view when the keyboard opens or closes.
+      if (document.documentElement.classList.contains('message-chat-open')) {
+        window.requestAnimationFrame(() => messageEndRef.current?.scrollIntoView({ block: 'end' }));
+      }
+    };
+    viewport.addEventListener('resize', onResize);
     viewport.addEventListener('scroll', update);
     return () => {
-      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('resize', onResize);
       viewport.removeEventListener('scroll', update);
       root.style.removeProperty('--message-keyboard-offset');
+      root.style.removeProperty('--message-vv-top');
+      root.style.removeProperty('--message-vv-height');
     };
   }, []);
 

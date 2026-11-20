@@ -286,3 +286,80 @@
   .messages-page .messages-wrap > header { padding-top: 12px; }
 }
 
+/* ── WhatsApp-style chat on phones ──────────────────────────────────────────
+   The open chat is a full-screen column that always matches the visible screen
+   (--message-vv-top / --message-vv-height are set from window.visualViewport in
+   Messages.tsx). Header stays pinned, messages scroll in the middle, and the
+   message box sits at the bottom and rises with the keyboard. */
+@media (max-width: 720px) {
+  html.message-chat-open,
+  html.message-chat-open body { overflow: hidden; overscroll-behavior: none; }
+
+  html.message-chat-open .message-workspace.mobile-chat-open {
+    top: var(--message-vv-top, 0px);
+    bottom: auto;
+    height: var(--message-vv-height, 100dvh);
+    border: 0;
+    border-radius: 0;
+    background: var(--message-panel); /* same colour as the header, so the status-bar strip blends in */
+  }
+
+  /* Header: back arrow, avatar and name stay fixed at the top */
+  html.message-chat-open .message-chat-header {
+    position: relative;
+    z-index: 3;
+    min-height: 58px;
+    gap: 8px;
+    padding: 0 8px;
+    border-bottom: 0;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .05), 0 3px 14px rgba(0, 0, 0, .35);
+  }
+  html.message-chat-open .message-back-button { display: inline-grid; border-color: transparent; width: 38px; height: 38px; }
+  html.message-chat-open .message-chat-header h2 { font-size: 16px; line-height: 1.25; }
+  html.message-chat-open .message-chat-header p  { font-size: 12px; }
+
+  /* Messages */
+  html.message-chat-open .message-history { gap: 3px; padding: 10px 10px 8px; }
+  html.message-chat-open .message-row { margin-top: 3px; }
+  html.message-chat-open .message-bubble {
+    max-width: 82%;
+    min-width: 72px;
+    padding: 7px 10px 5px;
+    border: 0;
+    border-radius: 14px 14px 14px 4px;
+    background: #1f2a2f;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, .25);
+  }
+  html.message-chat-open .message-bubble.is-mine {
+    border-radius: 14px 14px 4px 14px;
+    background: #0d4f3c;
+  }
+  html.message-chat-open .message-bubble p { margin: 0 0 2px; font-size: 15px; line-height: 1.38; }
+  html.message-chat-open .message-time { font-size: 11px; opacity: .8; }
+
+  /* Message box: rounded field + round send button */
+  html.message-chat-open .message-composer {
+    align-items: flex-end;
+    gap: 8px;
+    padding: 6px 8px calc(6px + max(0px, env(safe-area-inset-bottom, 0px) - var(--message-keyboard-offset, 0px)));
+    border-top: 0;
+    background: transparent;
+  }
+  html.message-chat-open .message-composer textarea {
+    min-height: 44px;
+    padding: 11px 16px;
+    border-color: transparent;
+    border-radius: 22px;
+    background: var(--message-panel);
+    font-size: 16px;
+  }
+  html.message-chat-open .message-composer textarea:focus { border-color: rgba(52, 211, 153, .45); }
+  html.message-chat-open .message-send-button {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    transition: transform 140ms cubic-bezier(.34, 1.56, .64, 1), background-color 160ms ease;
+  }
+  html.message-chat-open .message-send-button:not(:disabled):active { transform: scale(.9); }
+}
+
