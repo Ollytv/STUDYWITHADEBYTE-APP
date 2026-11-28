@@ -14,6 +14,7 @@ import {
 import { db } from '../../services/firebase';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { ROUTES } from '../../routes';
+import QrRepsPanel from './QrRepsPanel';
 import {
   AdminOverview, AdminUser, BillingConfig,
   describeAdminError, findUser, getOverview, grantPremium, revokePremium,
@@ -37,6 +38,9 @@ const ACTION_LABELS: Record<string, string> = {
   verify_email: 'Verified an email',
   disable_user: 'Disabled an account',
   enable_user: 'Enabled an account',
+  qr_rep_approved: 'Approved a course rep',
+  qr_rep_rejected: 'Rejected a course rep request',
+  qr_rep_revoked: 'Removed a course rep',
 };
 
 const cardClass = 'p-4 rounded-2xl bg-dark-900/40 border border-white/5';
@@ -513,6 +517,9 @@ export default function AdminDashboard() {
           </ul>
         </section>
       )}
+
+      {/* Course reps (QR attendance) */}
+      <QrRepsPanel />
 
       {/* Audit log */}
       <section className={cardClass} aria-labelledby="audit-heading">

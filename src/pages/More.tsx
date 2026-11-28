@@ -147,11 +147,11 @@ export default function More() {
     messages:    unreadMessages > 0   ? `${unreadMessages} new` : null,
     gpa:         semGPA.length > 0    ? gpa.toFixed(2)      : null,
     assignments: pendingAssign > 0    ? `${pendingAssign}`  : null,
-    materials:   semMaterials > 0     ? `${semMaterials}`   : null,
+    materials:   !premiumLoading && !isPremium ? 'PRO' : semMaterials > 0 ? `${semMaterials}` : null,
     timer:       null,
     ai:          !premiumLoading && !isPremium ? 'PRO' : null,
     premium:     expiringSoon ? 'Renew' : lapsed ? 'Renew' : isPremium ? 'Active' : null,
-    flashcards:  dueFlashcards > 0 ? `${dueFlashcards} due` : null,
+    flashcards:  !premiumLoading && !isPremium ? 'PRO' : dueFlashcards > 0 ? `${dueFlashcards} due` : null,
   };
 
   const initials = profile?.fullName?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'S';

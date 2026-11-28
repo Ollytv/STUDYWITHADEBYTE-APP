@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Sparkles, Plus, Trash2, Pencil, X, AlertTriangle, Layers, Flame, Trophy, ChevronRight } from 'lucide-react';
 import { ROUTES } from '../routes';
 import { useStore } from '../hooks/useStore';
+import { usePremium } from '../hooks/usePremium';
+import PremiumGate from '../components/ui/PremiumGate';
 import { useFlashcards } from '../hooks/useFlashcards';
 import { getFriendlyError } from '../services/db';
 import { generateId } from '../utils/id';
@@ -25,7 +27,7 @@ const STATUS_STYLE = {
 
 const surface = { background: 'var(--bg-surface)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-card)' } as const;
 
-export default function Flashcards() {
+function FlashcardsInner() {
   const navigate = useNavigate();
   const materials = useStore(s => s.materials);
   const { cards, stats, loading, error, retry, gradeCard, saveCard, saveCards, removeCard, removeMany } = useFlashcards();
@@ -347,4 +349,12 @@ export default function Flashcards() {
       </AnimatePresence>
     </div>
   );
+}
+
+// Premium gate: Smart Flashcards is a Premium feature.
+export default function Flashcards() {
+  const { loading, isPremium } = usePremium();
+  if (loading) return <div className="min-h-screen bg-dark-950" />;
+  if (!isPremium) return <PremiumGate title="Smart Flashcards" />;
+  return <FlashcardsInner />;
 }

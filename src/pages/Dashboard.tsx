@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { CalendarDays, AlertTriangle, Clock, Plus, TrendingUp, FileText, Timer, ClipboardList, Zap, ChevronRight, BookOpen, Bell, X, Target, Users } from 'lucide-react';
+import { CalendarDays, AlertTriangle, Clock, Plus, TrendingUp, FileText, Timer, ClipboardList, Zap, ChevronRight, BookOpen, Bell, X, Target, Users, QrCode } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../hooks/useStore';
 import { ClassCard } from '../components/timetable/ClassCard';
@@ -453,6 +453,26 @@ export default function Dashboard() {
       {/* ── CAMPUS PULSE (education news) ─────────────────────────────────── */}
       <div className="px-5 mb-5">
         <CampusPulseCard onSeeAll={() => navigate(ROUTES.app.news)} />
+      </div>
+
+      {/* ── SCAN CLASS QR ─────────────────────────────────────────────────── */}
+      <div className="px-5 mb-5">
+        <motion.button
+          onClick={() => navigate(ROUTES.app.qrScan)}
+          className="w-full rounded-2xl p-4 flex items-center gap-4 touch-manipulation text-left relative overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, rgba(34,197,94,0.18), rgba(5,150,105,0.08))', border: '1px solid rgba(34,197,94,0.3)' }}
+          whileTap={{ scale: 0.98 }}
+          aria-label="Scan class QR code to check in"
+        >
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(34,197,94,0.2)' }}>
+            <QrCode size={22} className="text-green-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-black text-content-primary">Scan Class QR</p>
+            <p className="text-xs text-content-secondary mt-0.5">Check in to class and get a verified receipt</p>
+          </div>
+          <ChevronRight size={18} className="text-green-400 shrink-0" />
+        </motion.button>
       </div>
 
       {/* ── QUICK ACCESS ─────────────────────────────────────────────────── */}

@@ -34,6 +34,8 @@ export const ROUTES = {
     news: '/app/news',
     premium: '/app/premium',
     messages: '/app/messages',
+    qrScan: '/app/qr-attendance',
+    qrRep: '/app/qr-attendance/rep',
   },
 } as const;
 
@@ -55,6 +57,7 @@ export const INNER_APP_PATHS: string[] = [
 // startsWith, so keep entries as full path prefixes.
 const INNER_APP_PATH_PREFIXES: string[] = [
   `${ROUTES.app.squads}/join`,
+  ROUTES.app.qrScan, // QR attendance: scan page, rep console, print sheet
 ];
 
 /**

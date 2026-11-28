@@ -37,6 +37,11 @@ const SquadJoinPage = lazy(() => import('./pages/SquadJoinPage'));
 const News        = lazy(() => import('./pages/News'));
 const Premium     = lazy(() => import('./pages/Premium'));
 const Messages    = lazy(() => import('./pages/Messages'));
+// QR class attendance — separate from the manual Attendance page above.
+const QrScan      = lazy(() => import('./pages/qr/QrScan'));
+const QrRepHome   = lazy(() => import('./pages/qr/RepHome'));
+const QrRepCourse = lazy(() => import('./pages/qr/RepCourse'));
+const QrRepPrint  = lazy(() => import('./pages/qr/RepPrint'));
 
 const About    = lazy(() => import('./pages/public/About'));
 const Features = lazy(() => import('./pages/public/Features'));
@@ -206,6 +211,10 @@ function MainApp() {
             <Route path="news"        element={<News />} />
             <Route path="messages"    element={<Messages />} />
             <Route path="premium"     element={<Premium />} />
+            <Route path="qr-attendance"                       element={<QrScan />} />
+            <Route path="qr-attendance/rep"                   element={<QrRepHome />} />
+            <Route path="qr-attendance/rep/:courseId"         element={<QrRepCourse />} />
+            <Route path="qr-attendance/rep/:courseId/print"   element={<QrRepPrint />} />
             <Route path="*" element={<Navigate to={ROUTES.app.root} replace />} />
           </Routes>
         </Suspense>

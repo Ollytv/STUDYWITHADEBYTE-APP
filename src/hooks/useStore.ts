@@ -95,6 +95,8 @@ interface AppState {
   importClasses: (classes: Partial<CourseClass>[]) => Promise<void>;
   markAttendance: (classId: string, attended: boolean, note?: string) => Promise<void>;
   updateClassAttendanceStats: (classId: string) => Promise<void>;
+  /** Re-read classes + attendance from Firestore (used after a QR check-in updates the tracker server-side). */
+  reloadAttendanceData: () => Promise<void>;
   addGPACourse: (c: Omit<GPACourse, 'id'>) => Promise<void>;
   updateGPACourse: (id: string, u: Partial<GPACourse>) => Promise<void>;
   deleteGPACourse: (id: string) => Promise<void>;
@@ -380,6 +382,12 @@ export const useStore = create<AppState>()(
         set(s => ({ attendance: [...s.attendance, record] }));
         // Recalculate stats from Firestore and update classes state
         await get().updateClassAttendanceStats(classId);
+      },
+
+      reloadAttendanceData: async () => {
+        const classes = await db.getAllClasses();
+        const attendanceArrays = await Promise.all(classes.map(c => db.getAttendanceByClass(c.id)));
+        set({ classes, attendance: attendanceArrays.flat() });
       },
 
       updateClassAttendanceStats: async classId => {

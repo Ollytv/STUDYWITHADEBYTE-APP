@@ -262,6 +262,42 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── QR class attendance ──────────────────────────────────────────────────
+    // ALL writes happen in Cloud Functions (Admin SDK). Clients only read:
+    //  - their own rep-approval doc
+    //  - courses they own as an approved rep, with the live roster beneath them
+    //  - their own check-in record
+    // qrSecrets/ (HMAC keys) and sessions/*/devices/ have no client rule at all,
+    // so the default deny below applies.
+    match /qrReps/{repUid} {
+      allow read: if signedIn() && request.auth.uid == repUid;
+      allow write: if false;
+    }
+
+    match /qrCourses/{courseId} {
+      allow read: if signedIn() && resource.data.repUid == request.auth.uid;
+      allow write: if false;
+
+      match /sessions/{date} {
+        allow read: if signedIn()
+          && get(/databases/$(database)/documents/qrCourses/$(courseId)).data.repUid == request.auth.uid;
+        allow write: if false;
+
+        match /records/{studentUid} {
+          allow read: if signedIn()
+            && (request.auth.uid == studentUid
+                || get(/databases/$(database)/documents/qrCourses/$(courseId)).data.repUid == request.auth.uid);
+          allow write: if false;
+        }
+
+        match /blocked/{blockedId} {
+          allow read: if signedIn()
+            && get(/databases/$(database)/documents/qrCourses/$(courseId)).data.repUid == request.auth.uid;
+          allow write: if false;
+        }
+      }
+    }
+
     // orders/ and webhookEvents/ are server-only: the default deny below covers them.
 
     // ── Default deny — blocks everything not explicitly matched above ───────

@@ -8,7 +8,10 @@ import {
   Sparkles, Star, Shield, Zap, Users, Award, ArrowRight,
   ClipboardList, Timer, Download, Monitor, Apple, Lock,
   RefreshCw, Target, Calendar, Clock, AlertCircle,
+  MessageCircle, Layers, Wallet, Newspaper, GraduationCap,
 } from 'lucide-react';
+import AppShowcase from '../components/public/AppShowcase';
+import PlansSection from '../components/public/PlansSection';
 
 // ── Animation variants ────────────────────────────────────────────────────────
 const fadeUp = {
@@ -39,8 +42,8 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 // ── FAQ Accordion ─────────────────────────────────────────────────────────────
 const FAQ_ITEMS = [
-  { q: 'What is StudiByte?', a: 'StudiByte is an AI-powered academic companion designed for students. It combines a smart timetable, GPA tracker, study timer, assignment manager, course material storage, and an AI study assistant — all in one mobile-first app.' },
-  { q: 'Is StudiByte free to use?', a: 'Yes. StudiByte offers a free tier that includes core features like timetable management, attendance tracking, GPA calculation, and basic AI assistance. Premium features are available for students who need more.' },
+  { q: 'What is StudiByte?', a: 'StudiByte is an AI-powered academic companion designed for students. It combines a smart timetable, GPA tracker, study timer, assignment manager, course material storage, and an AI study assistant — all in one mobile-first app. It also includes exam prep with topic quizzes, smart flashcards, study squads, messaging with classmates, a budget planner and a campus news feed.' },
+  { q: 'Is StudiByte free to use?', a: 'Yes, you can start for free. The free plan includes your timetable, attendance tracking, GPA and CGPA calculator, assignments, study timer, and notes and links in Course Materials. Premium adds the AI Study Assistant, PDF and image uploads, and starting new chats and study groups. It costs ₦999 per month and every new account can try it free for 7 days.' },
   { q: 'How does the AI Study Assistant work?', a: 'The AI assistant is powered by Google Gemini. You can ask it questions about any subject, request summaries, get help understanding difficult concepts, or ask it to generate practice questions from your notes.' },
   { q: 'Does StudiByte support my school\'s grading scale?', a: 'Yes. StudiByte supports 3.0, 4.0, and 5.0 CGPA scales. You select your school\'s scale during setup and all GPA calculations automatically use the correct maximum.' },
   { q: 'Can I upload my course materials?', a: 'Yes. You can upload PDFs, images, Word documents, and other study files. Materials are stored securely and linked to the relevant course and semester so you can find them easily.' },
@@ -58,6 +61,11 @@ const FAQ_ITEMS = [
   { q: 'How does StudiByte help with exam preparation specifically?', a: 'You can ask the AI assistant to generate practice questions on any topic, track which courses need the most attention based on your current GPA, and follow the spaced repetition approach covered in the Study Tips section to review material in short sessions instead of cramming.' },
   { q: 'Will StudiByte work for international or non-Nigerian universities?', a: 'Yes. StudiByte\'s academic level system supports year-based programmes (Year 1 through Year 4), foundation years, and certificate or diploma-level study, alongside 3.0, 4.0, and 5.0 CGPA scales — so it adapts to most university and college systems, not just one country\'s grading structure.' },
   { q: 'Is StudiByte only useful once I\'m already behind, or is it meant for everyday use?', a: 'It\'s built for everyday use. Most value comes from building your timetable and logging attendance and assignments as they happen, rather than reconstructing a semester\'s worth of information right before exams. Used consistently, it removes the need for a last-minute scramble in the first place.' },
+  { q: 'What does Premium include and how much does it cost?', a: 'Premium costs ₦999 per month and adds the AI Study Assistant, PDF and image uploads in Course Materials, and the ability to start new chats and create study groups. Every new account can try it free for 7 days after verifying their email. You pay each month only if you choose to, and it does not renew automatically.' },
+  { q: 'Can I chat with my classmates on StudiByte?', a: 'Yes. Find a classmate by username, send a request, and start chatting once they accept. You can also create study groups and invite friends. Messages are text-based and visible only to the people in the conversation, and you can block or report anyone. Starting new chats and groups is part of Premium, while accepting requests and replying is free.' },
+  { q: 'What are Study Squads?', a: 'A Study Squad is a small group of classmates who share a daily study goal. Your squad keeps a streak going, a leaderboard shows who has studied the most today, and one invite link brings new members in.' },
+  { q: 'Does StudiByte have flashcards and exam preparation tools?', a: 'Yes. Smart Flashcards can be made from your notes and use spaced repetition, so cards come back just before you would forget them. Exam Prep lets you add each exam with its syllabus topics, take short quizzes per topic, track a mastery score, and answer Today\'s Bytes, which are quick daily questions.' },
+  { q: 'Can I manage my spending with StudiByte?', a: 'Yes. The Budget Planner lets you set a monthly budget, give each category its own limit (transport, food, accommodation, data and airtime, books and printing), and log expenses in seconds so you always know what is left.' },
   { q: 'How do I get started?', a: 'Create a free account using your email address. After signing up, you\'ll go through a brief setup to enter your department, academic level, and CGPA scale. Your timetable and other features are ready to use immediately.' },
 ];
 
@@ -99,11 +107,11 @@ function FAQItem({ q, a, index }: { q: string; a: string; index: number }) {
 
 // ── Feature card ──────────────────────────────────────────────────────────────
 function FeatureCard({
-  icon: Icon, title, desc, color, delay = 0,
-}: { icon: any; title: string; desc: string; color: string; delay?: number }) {
+  icon: Icon, title, desc, color, delay = 0, badge,
+}: { icon: any; title: string; desc: string; color: string; delay?: number; badge?: string }) {
   return (
     <motion.div
-      className="p-5 rounded-2xl border border-white/6 bg-dark-900/60"
+      className="relative p-5 rounded-2xl border border-white/6 bg-dark-900/60"
       style={{ backdropFilter: 'blur(12px)' }}
       initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -116,6 +124,12 @@ function FeatureCard({
       >
         <Icon size={19} style={{ color }} />
       </div>
+      {badge && (
+        <span className="absolute top-4 right-4 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full"
+          style={{ background: `${color}22`, color, border: `1px solid ${color}40` }}>
+          {badge}
+        </span>
+      )}
       <h3 className="text-sm font-bold text-white mb-2 font-display">{title}</h3>
       <p className="text-xs text-dark-400 font-body leading-relaxed">{desc}</p>
     </motion.div>
@@ -293,7 +307,7 @@ export default function Landing({ onGetStarted }: { onGetStarted: () => void }) 
           variants={fadeUp} initial="hidden" animate="visible" custom={4}
         >
           {[
-            { label: 'Features', value: '10+' },
+            { label: 'Features', value: '15+' },
             { label: 'GPA Scales', value: '3.0 – 5.0' },
             { label: 'AI Powered', value: '✓' },
           ].map(s => (
@@ -304,6 +318,8 @@ export default function Landing({ onGetStarted }: { onGetStarted: () => void }) 
           ))}
         </motion.div>
       </section>
+
+      <AppShowcase />
 
       {/* ── STUDENT PROBLEMS ────────────────────────────────────────────── */}
       <Section id="problems">
@@ -402,6 +418,40 @@ export default function Landing({ onGetStarted }: { onGetStarted: () => void }) 
           <FeatureCard icon={Smartphone} color="#4ade80" delay={0.45}
             title="Install as App"
             desc="StudiByte installs directly to your home screen like a native app — no app store, no separate download. Once installed, it loads faster, works offline for your timetable and GPA data, and sends push notifications for class reminders, all without using up your phone's storage space." />
+        </div>
+      </Section>
+
+      {/* ── NEW FEATURES ─────────────────────────────────────────────────── */}
+      <Section id="new-features">
+        <SectionLabel>New in StudiByte</SectionLabel>
+        <motion.h2 className="text-2xl font-black text-white font-display mb-2" style={{ letterSpacing: '-0.8px' }}
+          variants={fadeUp} initial="hidden" whileInView="visible" viewport={{ once: true }}>
+          Study together. Stay prepared. Spend wisely.
+        </motion.h2>
+        <motion.p className="text-sm text-dark-400 font-body mb-8 leading-relaxed"
+          variants={fadeUp} initial="hidden" whileInView="visible" viewport={{ once: true }} custom={1}>
+          StudiByte now goes beyond the timetable. Chat with classmates, keep a study streak, prepare for exams
+          topic by topic, revise with flashcards, plan your money and stay on top of campus news.
+        </motion.p>
+        <div className="grid grid-cols-2 gap-3">
+          <FeatureCard icon={MessageCircle} color="#4ade80" delay={0} badge="New"
+            title="Messages and Study Groups"
+            desc="Find classmates by username, send a request and chat once they accept, or open a study group and invite friends. Chat is text-first and private: only people in a conversation can read it, and you can block or report anyone. Starting new chats and groups is part of Premium; replying is always free." />
+          <FeatureCard icon={Users} color="#fb923c" delay={0.05} badge="New"
+            title="Study Squads"
+            desc="Create a squad with your classmates and set a daily study goal. Keep a shared streak going, see a live leaderboard of who has studied the most today, and bring friends in with a single invite link." />
+          <FeatureCard icon={GraduationCap} color="#fbbf24" delay={0.1} badge="New"
+            title="Exam Prep"
+            desc="Add each exam with its syllabus topics and see a mastery score for every topic. Take short quizzes on any topic, answer Today's Bytes (quick daily questions) and watch your syllabus progress bar fill up before the big day." />
+          <FeatureCard icon={Layers} color="#f472b6" delay={0.15} badge="New"
+            title="Smart Flashcards"
+            desc="Turn your notes into flashcards automatically, then review them with spaced repetition so each card returns just before you would forget it. StudiByte shows how many are due today, so a few minutes a day is enough." />
+          <FeatureCard icon={Wallet} color="#34d399" delay={0.2} badge="New"
+            title="Budget Planner"
+            desc="Set a monthly budget, give each category its own limit (transport, food, accommodation, data and airtime, books and printing) and log expenses in seconds. See what you have spent and what is left until your next allowance." />
+          <FeatureCard icon={Newspaper} color="#60a5fa" delay={0.25} badge="New"
+            title="Campus Pulse"
+            desc="A feed of education news for Nigerian students, sorted into scholarships, exams, campus, fees and careers, so you hear about opportunities and deadlines early instead of finding out too late." />
         </div>
       </Section>
 
@@ -757,6 +807,8 @@ export default function Landing({ onGetStarted }: { onGetStarted: () => void }) 
         </Link>
       </Section>
 
+      <PlansSection onGetStarted={onGetStarted} />
+
       {/* ── FAQ ──────────────────────────────────────────────────────────── */}
       <Section id="faq">
         <SectionLabel>Frequently Asked Questions</SectionLabel>
@@ -788,7 +840,7 @@ export default function Landing({ onGetStarted }: { onGetStarted: () => void }) 
             Ready to study smarter?
           </h2>
           <p className="text-sm text-dark-400 font-body mb-6 max-w-xs mx-auto leading-relaxed">
-            Join thousands of students using StudiByte to track their GPA, manage their schedule, and learn faster with AI.
+            Start free and keep your timetable, GPA, assignments, and study materials in one place, built for university and polytechnic students.
           </p>
           <button
             onClick={onGetStarted}

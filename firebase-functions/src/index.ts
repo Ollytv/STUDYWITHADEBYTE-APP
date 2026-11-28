@@ -24,3 +24,9 @@ export {
   adminVerifyEmail,
   adminSetUserDisabled,
 } from './adminTools';
+
+// QR class attendance
+export {
+  qrCreateCourse, qrGetDailyCode, qrManageSession, qrSubmitScan, qrRepCheckIn,
+} from './qrAttendance';
+export { qrRequestRepAccess, adminListQrReps, adminSetQrRep } from './qrReps';

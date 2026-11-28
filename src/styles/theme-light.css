@@ -1,0 +1,382 @@
+/* src/styles/theme-light.css
+   Light mode for the whole app: a soft grey-white, like WhatsApp / iOS Settings,
+   never pure white. Dark mode is NOT touched: every rule below only applies when
+   <html> does not have the "dark" class (App.tsx toggles that class from Settings).
+
+   Part 1  tokens        one set of colours the whole app reads
+   Part 2  compat layer  re-colours the dark-only Tailwind classes the pages use
+                         (bg-dark-*, text-white, text-dark-*, border-white/*) so pages
+                         that were written for dark mode follow the light theme too
+   Part 3  inline colours  colours the pages set inline (tints, accent text, AI chat); fixed here
+   Part 4  iOS status bar  keeps the clock readable in the installed iPhone app */
+
+/* ── Part 1: tokens ───────────────────────────────────────────────────────── */
+html:not(.dark) {
+  color-scheme: light;
+
+  --bg-base:     #E8EAED;   /* page background  (soft grey, not white) */
+  --bg-surface:  #F2F3F5;   /* cards, panels */
+  --bg-elevated: #F7F8F9;   /* raised panels, modals, inputs */
+  --bg-subtle:   #E1E4E8;   /* wells, icon backgrounds, hover on cards */
+
+  --text-primary:   #1B1F24;
+  --text-secondary: #4B5563;
+  --text-muted:     #6B7280;
+  --text-faint:     #9AA1AC;
+
+  --border-color: rgba(17, 24, 39, 0.10);
+
+  --nav-bg:              rgba(232, 234, 237, 0.88);
+  --nav-glass-bg:        rgba(232, 234, 237, 0.72);
+  --nav-glass-solid:     rgba(236, 238, 241, 0.97);
+  --nav-glass-border:    rgba(17, 24, 39, 0.09);
+  --nav-glass-highlight: rgba(255, 255, 255, 0.55);
+  --nav-active:          #15803d;
+
+  /* Messages */
+  --accent-text:        #15803d;
+  --hover-bg:           rgba(17, 24, 39, 0.06);
+  --chat-in-bg:         #F7F8F9;
+  --chat-out-bg:        #D3EADB;
+  --chat-header-shadow: 0 1px 0 rgba(17, 24, 39, 0.06), 0 2px 10px rgba(17, 24, 39, 0.08);
+}
+
+html:not(.dark),
+html:not(.dark) body,
+html:not(.dark) #root {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+}
+
+/* ── Part 2: compat layer (dark-only utility classes -> light tokens) ─────── */
+/* backgrounds */
+html:not(.dark) .bg-dark-950 { background-color: var(--bg-base); }
+html:not(.dark) .bg-dark-900 { background-color: var(--bg-surface); }
+html:not(.dark) .bg-dark-800 { background-color: var(--bg-surface); box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06); }
+html:not(.dark) .bg-dark-700 { background-color: var(--bg-subtle); }
+html:not(.dark) .bg-dark-900\/60,
+html:not(.dark) .bg-dark-900\/40 { background-color: rgba(17, 24, 39, 0.045); }
+html:not(.dark) .bg-white\/5 { background-color: rgba(17, 24, 39, 0.05); }
+html:not(.dark) .hover\:bg-white\/5:hover { background-color: rgba(17, 24, 39, 0.07); }
+html:not(.dark) .bg-black\/20 { background-color: rgba(17, 24, 39, 0.08); }
+html:not(.dark) .hover\:bg-black\/30:hover { background-color: rgba(17, 24, 39, 0.12); }
+/* (bg-black/60 is the dim layer behind pop-ups, so it stays as it is) */
+
+/* semantic classes some pages already use */
+html:not(.dark) .bg-surface-base { background-color: var(--bg-base); }
+html:not(.dark) .text-content-primary   { color: var(--text-primary); }
+html:not(.dark) .text-content-secondary { color: var(--text-secondary); }
+html:not(.dark) .text-content-muted     { color: var(--text-muted); }
+
+/* text */
+html:not(.dark) .text-white,
+html:not(.dark) .hover\:text-white:hover,
+html:not(.dark) .text-dark-100 { color: var(--text-primary); }
+html:not(.dark) .text-dark-300,
+html:not(.dark) .text-dark-400 { color: var(--text-secondary); }
+html:not(.dark) .text-dark-500 { color: var(--text-muted); }
+html:not(.dark) .text-dark-600 { color: var(--text-faint); }
+html:not(.dark) .placeholder\:text-dark-600::placeholder { color: var(--text-faint); }
+html:not(.dark) .placeholder-dark-500::placeholder       { color: var(--text-muted); }
+/* text-dark-950 is the dark text on green buttons, so it stays as it is */
+
+/* borders and dividers */
+html:not(.dark) .border-white\/5  { border-color: rgba(17, 24, 39, 0.07); }
+html:not(.dark) .border-white\/8  { border-color: rgba(17, 24, 39, 0.09); }
+html:not(.dark) .border-white\/10 { border-color: rgba(17, 24, 39, 0.11); }
+html:not(.dark) .border-white\/30 { border-color: rgba(17, 24, 39, 0.28); }
+html:not(.dark) .hover\:border-white\/15:hover { border-color: rgba(17, 24, 39, 0.20); }
+html:not(.dark) .divide-white\/5 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(17, 24, 39, 0.07); }
+
+/* Use on anything with a solid coloured background that carries white text
+   (green buttons, avatars): the text stays white in light mode. */
+html:not(.dark) .on-accent,
+html:not(.dark) .on-accent .text-white { color: #fff; }
+
+/* ── Part 3: colours set inline by a few pages ────────────────────────────── */
+html:not(.dark) [style*="rgba(10, 10, 15, 0.92)"] { background: var(--nav-bg) !important; }          /* sticky page headers */
+html:not(.dark) [style*="rgba(255, 255, 255, 0.12)"] { background: rgba(17, 24, 39, 0.18) !important; } /* switch: off */
+html:not(.dark) [style*="rgba(255, 255, 255, 0.08)"] { background: rgba(17, 24, 39, 0.10) !important; } /* empty chart bar */
+html:not(.dark) [style*="rgba(255, 255, 255, 0.03)"] { background: rgba(17, 24, 39, 0.04) !important; } /* option chips */
+html:not(.dark) [style*="rgba(255, 255, 255, 0.07)"] { border-color: rgba(17, 24, 39, 0.12) !important; }
+html:not(.dark) [style*="color: rgb(156, 163, 175)"] { color: var(--text-muted) !important; }
+html:not(.dark) [style*="rgb(26, 46, 26)"] {                                                           /* attendance card */
+  background: linear-gradient(135deg, #DCEBE0, #CFE3D6) !important;
+  border-color: rgba(21, 128, 61, 0.28) !important;
+}
+html:not(.dark) [style*="rgb(34, 197, 94), rgb(6, 95, 70)"] .text-white,                             /* avatar initials */
+html:not(.dark) [style*="rgb(34, 197, 94), rgb(6, 95, 70)"].text-white { color: #fff; }
+
+/* ── Part 2b: more classes found in the full page scan ─────────────────────── */
+html:not(.dark) .border-white\/6  { border-color: rgba(17, 24, 39, 0.08); }
+html:not(.dark) .border-white\/15 { border-color: rgba(17, 24, 39, 0.16); }
+html:not(.dark) .border-white\/20 { border-color: rgba(17, 24, 39, 0.20); }
+html:not(.dark) .border-t-white   { border-top-color: var(--text-primary); }     /* loading spinners */
+html:not(.dark) .border-dark-500  { border-color: rgba(17, 24, 39, 0.25); }
+html:not(.dark) .bg-white\/8  { background-color: rgba(17, 24, 39, 0.07); }
+html:not(.dark) .hover\:bg-white\/8:hover { background-color: rgba(17, 24, 39, 0.08); }
+html:not(.dark) .bg-dark-900\/50,
+html:not(.dark) .bg-dark-800\/40,
+html:not(.dark) .bg-dark-800\/50,
+html:not(.dark) .bg-dark-800\/60 { background-color: rgba(17, 24, 39, 0.045); }
+html:not(.dark) .bg-dark-950\/80 { background-color: rgba(232, 234, 237, 0.85); }
+html:not(.dark) .hover\:bg-dark-700:hover { background-color: var(--bg-subtle); }
+html:not(.dark) .text-dark-200 { color: var(--text-primary); }
+html:not(.dark) .hover\:text-dark-300:hover { color: var(--text-primary); }
+html:not(.dark) .placeholder-dark-600::placeholder { color: var(--text-faint); }
+
+/* Splash screen: white text on the green brand background stays white */
+html:not(.dark) .bg-brand-800 .text-white { color: #fff; }
+
+/* ── Part 2c: bright accent text, darkened so it can be read on a light page ─ */
+html:not(.dark) .text-green-300, html:not(.dark) .hover\:text-green-300:hover { color: #166534; }
+html:not(.dark) .text-green-400, html:not(.dark) .hover\:text-green-400:hover { color: #15803d; }
+html:not(.dark) .text-green-500 { color: #16a34a; }
+html:not(.dark) .text-emerald-500 { color: #047857; }
+html:not(.dark) .text-red-300 { color: #b91c1c; }
+html:not(.dark) .text-red-400, html:not(.dark) .hover\:text-red-400:hover { color: #dc2626; }
+html:not(.dark) .text-yellow-300 { color: #854d0e; }
+html:not(.dark) .text-yellow-400 { color: #a16207; }
+html:not(.dark) .text-amber-400 { color: #b45309; }
+html:not(.dark) .text-orange-400 { color: #c2410c; }
+html:not(.dark) .text-blue-300 { color: #1d4ed8; }
+html:not(.dark) .text-blue-400 { color: #2563eb; }
+html:not(.dark) .text-sky-300 { color: #0369a1; }
+html:not(.dark) .text-purple-400 { color: #7e22ce; }
+html:not(.dark) .text-pink-300 { color: #be185d; }
+
+/* ── Part 3b: text colours set inline (matches the colour: property only, not background-color) ── */
+html:not(.dark) [style^="color: rgb(248, 113, 113)"],
+html:not(.dark) [style*="; color: rgb(248, 113, 113)"],
+html:not(.dark) [style^="color:rgb(248, 113, 113)"],
+html:not(.dark) [style*=";color:rgb(248, 113, 113)"],
+html:not(.dark) [style^="color: #f87171"],
+html:not(.dark) [style*="; color: #f87171"],
+html:not(.dark) [style^="color:#f87171"],
+html:not(.dark) [style*=";color:#f87171"] { color: #dc2626 !important; }
+html:not(.dark) [style^="color: rgb(251, 191, 36)"],
+html:not(.dark) [style*="; color: rgb(251, 191, 36)"],
+html:not(.dark) [style^="color:rgb(251, 191, 36)"],
+html:not(.dark) [style*=";color:rgb(251, 191, 36)"],
+html:not(.dark) [style^="color: #fbbf24"],
+html:not(.dark) [style*="; color: #fbbf24"],
+html:not(.dark) [style^="color:#fbbf24"],
+html:not(.dark) [style*=";color:#fbbf24"] { color: #a16207 !important; }
+html:not(.dark) [style^="color: rgb(34, 197, 94)"],
+html:not(.dark) [style*="; color: rgb(34, 197, 94)"],
+html:not(.dark) [style^="color:rgb(34, 197, 94)"],
+html:not(.dark) [style*=";color:rgb(34, 197, 94)"],
+html:not(.dark) [style^="color: #22c55e"],
+html:not(.dark) [style*="; color: #22c55e"],
+html:not(.dark) [style^="color:#22c55e"],
+html:not(.dark) [style*=";color:#22c55e"] { color: #15803d !important; }
+html:not(.dark) [style^="color: rgb(96, 165, 250)"],
+html:not(.dark) [style*="; color: rgb(96, 165, 250)"],
+html:not(.dark) [style^="color:rgb(96, 165, 250)"],
+html:not(.dark) [style*=";color:rgb(96, 165, 250)"],
+html:not(.dark) [style^="color: #60a5fa"],
+html:not(.dark) [style*="; color: #60a5fa"],
+html:not(.dark) [style^="color:#60a5fa"],
+html:not(.dark) [style*=";color:#60a5fa"] { color: #2563eb !important; }
+html:not(.dark) [style^="color: rgb(251, 146, 60)"],
+html:not(.dark) [style*="; color: rgb(251, 146, 60)"],
+html:not(.dark) [style^="color:rgb(251, 146, 60)"],
+html:not(.dark) [style*=";color:rgb(251, 146, 60)"],
+html:not(.dark) [style^="color: #fb923c"],
+html:not(.dark) [style*="; color: #fb923c"],
+html:not(.dark) [style^="color:#fb923c"],
+html:not(.dark) [style*=";color:#fb923c"] { color: #c2410c !important; }
+html:not(.dark) [style^="color: rgb(74, 222, 128)"],
+html:not(.dark) [style*="; color: rgb(74, 222, 128)"],
+html:not(.dark) [style^="color:rgb(74, 222, 128)"],
+html:not(.dark) [style*=";color:rgb(74, 222, 128)"],
+html:not(.dark) [style^="color: #4ade80"],
+html:not(.dark) [style*="; color: #4ade80"],
+html:not(.dark) [style^="color:#4ade80"],
+html:not(.dark) [style*=";color:#4ade80"] { color: #15803d !important; }
+html:not(.dark) [style^="color: rgb(52, 211, 153)"],
+html:not(.dark) [style*="; color: rgb(52, 211, 153)"],
+html:not(.dark) [style^="color:rgb(52, 211, 153)"],
+html:not(.dark) [style*=";color:rgb(52, 211, 153)"],
+html:not(.dark) [style^="color: #34d399"],
+html:not(.dark) [style*="; color: #34d399"],
+html:not(.dark) [style^="color:#34d399"],
+html:not(.dark) [style*=";color:#34d399"] { color: #047857 !important; }
+html:not(.dark) [style^="color: rgb(168, 85, 247)"],
+html:not(.dark) [style*="; color: rgb(168, 85, 247)"],
+html:not(.dark) [style^="color:rgb(168, 85, 247)"],
+html:not(.dark) [style*=";color:rgb(168, 85, 247)"],
+html:not(.dark) [style^="color: #a855f7"],
+html:not(.dark) [style*="; color: #a855f7"],
+html:not(.dark) [style^="color:#a855f7"],
+html:not(.dark) [style*=";color:#a855f7"] { color: #7e22ce !important; }
+html:not(.dark) [style^="color: rgb(192, 132, 252)"],
+html:not(.dark) [style*="; color: rgb(192, 132, 252)"],
+html:not(.dark) [style^="color:rgb(192, 132, 252)"],
+html:not(.dark) [style*=";color:rgb(192, 132, 252)"],
+html:not(.dark) [style^="color: #c084fc"],
+html:not(.dark) [style*="; color: #c084fc"],
+html:not(.dark) [style^="color:#c084fc"],
+html:not(.dark) [style*=";color:#c084fc"] { color: #7e22ce !important; }
+html:not(.dark) [style^="color: rgb(34, 211, 238)"],
+html:not(.dark) [style*="; color: rgb(34, 211, 238)"],
+html:not(.dark) [style^="color:rgb(34, 211, 238)"],
+html:not(.dark) [style*=";color:rgb(34, 211, 238)"],
+html:not(.dark) [style^="color: #22d3ee"],
+html:not(.dark) [style*="; color: #22d3ee"],
+html:not(.dark) [style^="color:#22d3ee"],
+html:not(.dark) [style*=";color:#22d3ee"] { color: #0e7490 !important; }
+html:not(.dark) [style^="color: rgb(244, 114, 182)"],
+html:not(.dark) [style*="; color: rgb(244, 114, 182)"],
+html:not(.dark) [style^="color:rgb(244, 114, 182)"],
+html:not(.dark) [style*=";color:rgb(244, 114, 182)"],
+html:not(.dark) [style^="color: #f472b6"],
+html:not(.dark) [style*="; color: #f472b6"],
+html:not(.dark) [style^="color:#f472b6"],
+html:not(.dark) [style*=";color:#f472b6"] { color: #be185d !important; }
+html:not(.dark) [style^="color: rgb(232, 121, 249)"],
+html:not(.dark) [style*="; color: rgb(232, 121, 249)"],
+html:not(.dark) [style^="color:rgb(232, 121, 249)"],
+html:not(.dark) [style*=";color:rgb(232, 121, 249)"],
+html:not(.dark) [style^="color: #e879f9"],
+html:not(.dark) [style*="; color: #e879f9"],
+html:not(.dark) [style^="color:#e879f9"],
+html:not(.dark) [style*=";color:#e879f9"] { color: #a21caf !important; }
+html:not(.dark) [style^="color: rgb(249, 115, 22)"],
+html:not(.dark) [style*="; color: rgb(249, 115, 22)"],
+html:not(.dark) [style^="color:rgb(249, 115, 22)"],
+html:not(.dark) [style*=";color:rgb(249, 115, 22)"],
+html:not(.dark) [style^="color: #f97316"],
+html:not(.dark) [style*="; color: #f97316"],
+html:not(.dark) [style^="color:#f97316"],
+html:not(.dark) [style*=";color:#f97316"] { color: #c2410c !important; }
+html:not(.dark) [style^="color: rgb(56, 189, 248)"],
+html:not(.dark) [style*="; color: rgb(56, 189, 248)"],
+html:not(.dark) [style^="color:rgb(56, 189, 248)"],
+html:not(.dark) [style*=";color:rgb(56, 189, 248)"],
+html:not(.dark) [style^="color: #38bdf8"],
+html:not(.dark) [style*="; color: #38bdf8"],
+html:not(.dark) [style^="color:#38bdf8"],
+html:not(.dark) [style*=";color:#38bdf8"] { color: #0369a1 !important; }
+html:not(.dark) [style^="color: rgb(59, 130, 246)"],
+html:not(.dark) [style*="; color: rgb(59, 130, 246)"],
+html:not(.dark) [style^="color:rgb(59, 130, 246)"],
+html:not(.dark) [style*=";color:rgb(59, 130, 246)"],
+html:not(.dark) [style^="color: #3b82f6"],
+html:not(.dark) [style*="; color: #3b82f6"],
+html:not(.dark) [style^="color:#3b82f6"],
+html:not(.dark) [style*=";color:#3b82f6"] { color: #2563eb !important; }
+html:not(.dark) [style^="color: rgb(156, 163, 175)"],
+html:not(.dark) [style*="; color: rgb(156, 163, 175)"],
+html:not(.dark) [style^="color: #9ca3af"],
+html:not(.dark) [style*="; color: #9ca3af"],
+html:not(.dark) [style^="color: rgb(148, 163, 184)"],
+html:not(.dark) [style*="; color: rgb(148, 163, 184)"],
+html:not(.dark) [style^="color: #94a3b8"],
+html:not(.dark) [style*="; color: #94a3b8"] { color: var(--text-muted) !important; }
+
+/* ── Part 3c: faint white tints that pages set inline (invisible on light) ──
+   backgrounds:  background: rgba(white, x)
+   borders:      border / border-top / border-bottom: 1px solid rgba(white, x)  and  border-color: rgba(white, x) */
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.02)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.02)"] { background: rgba(17, 24, 39, 0.03) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.02)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.02)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.02)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.02)"] { border-color: rgba(17, 24, 39, 0.03) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.03)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.03)"] { background: rgba(17, 24, 39, 0.04) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.03)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.03)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.03)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.03)"] { border-color: rgba(17, 24, 39, 0.04) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.04)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.04)"] { background: rgba(17, 24, 39, 0.05) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.04)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.04)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.04)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.04)"] { border-color: rgba(17, 24, 39, 0.05) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.05)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.05)"] { background: rgba(17, 24, 39, 0.06) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.05)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.05)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.05)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.05)"] { border-color: rgba(17, 24, 39, 0.06) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.06)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.06)"] { background: rgba(17, 24, 39, 0.07) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.06)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.06)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.06)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.06)"] { border-color: rgba(17, 24, 39, 0.07) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.07)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.07)"] { background: rgba(17, 24, 39, 0.08) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.07)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.07)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.07)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.07)"] { border-color: rgba(17, 24, 39, 0.08) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.08)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.08)"] { background: rgba(17, 24, 39, 0.09) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.08)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.08)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.08)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.08)"] { border-color: rgba(17, 24, 39, 0.09) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.1)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.1)"] { background: rgba(17, 24, 39, 0.11) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.1)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.1)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.1)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.1)"] { border-color: rgba(17, 24, 39, 0.11) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.12)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.12)"] { background: rgba(17, 24, 39, 0.14) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.12)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.12)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.12)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.12)"] { border-color: rgba(17, 24, 39, 0.14) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.14)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.14)"] { background: rgba(17, 24, 39, 0.16) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.14)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.14)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.14)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.14)"] { border-color: rgba(17, 24, 39, 0.16) !important; }
+html:not(.dark) [style*="background: rgba(255, 255, 255, 0.22)"],
+html:not(.dark) [style*="background:rgba(255,255,255,0.22)"] { background: rgba(17, 24, 39, 0.24) !important; }
+html:not(.dark) [style*="solid rgba(255, 255, 255, 0.22)"],
+html:not(.dark) [style*="solid rgba(255,255,255,0.22)"],
+html:not(.dark) [style*="border-color: rgba(255, 255, 255, 0.22)"],
+html:not(.dark) [style*="border-color:rgba(255,255,255,0.22)"] { border-color: rgba(17, 24, 39, 0.24) !important; }
+/* dark glass page headers */
+html:not(.dark) [style*="background: rgba(10, 10, 15, 0.92)"],
+html:not(.dark) [style*="background:rgba(10,10,15,0.92)"],
+html:not(.dark) [style*="background: rgba(10, 10, 15, 0.85)"],
+html:not(.dark) [style*="background:rgba(10,10,15,0.85)"],
+html:not(.dark) [style*="background: rgba(10, 10, 15, 0.75)"],
+html:not(.dark) [style*="background:rgba(10,10,15,0.75)"] { background: var(--nav-bg) !important; }
+
+/* ── Part 3d: AI Assistant message styles ───────────────────────────────────── */
+html:not(.dark) .ai-h1, html:not(.dark) .ai-h2 { color: var(--text-primary); }
+html:not(.dark) .ai-h3, html:not(.dark) .ai-table th { color: var(--text-secondary); }
+html:not(.dark) .ai-table td { color: var(--text-muted); }
+html:not(.dark) .ai-table th { background: rgba(17, 24, 39, 0.06); }
+html:not(.dark) .ai-hr { border-top-color: rgba(17, 24, 39, 0.12); }
+html:not(.dark) .ai-table-wrap { border-color: rgba(17, 24, 39, 0.10); }
+html:not(.dark) .ai-table td { border-top-color: rgba(17, 24, 39, 0.07); }
+html:not(.dark) .ai-code-block,
+html:not(.dark) .ai-inline-code { background: rgba(17, 24, 39, 0.07); border-color: rgba(17, 24, 39, 0.10); color: #166534; }
+
+
+/* ── Part 4: iPhone status bar ────────────────────────────────────────────────
+   The installed iPhone app draws white clock/battery text over the top of the
+   page, and iOS cannot change that colour while the app is open. In light mode a
+   thin dark strip behind the status bar keeps it readable. It has no height in a
+   normal browser tab, so it only shows in the installed app. */
+html:not(.dark) body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: #1B1F24;
+  z-index: 100000;
+  pointer-events: none;
+}

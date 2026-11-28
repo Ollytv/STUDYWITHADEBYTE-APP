@@ -5,91 +5,98 @@ import { useStore } from './useStore';
 
 export interface PremiumState {
   loading: boolean;
-  /** True when the user has an active entitlement, OR when the admin has switched premium enforcement off (free for all). */
   isPremium: boolean;
   premiumUntil: Date | null;
   trialUsed: boolean;
-  /** Admin switch: when false the Pay button is hidden and new checkouts are refused. */
   paymentsEnabled: boolean;
-  /** Admin switch: when false every premium feature is free for everyone. */
   premiumEnforced: boolean;
 }
 
-const INITIAL: PremiumState = {
-  loading: true,
-  isPremium: false,
-  premiumUntil: null,
-  trialUsed: false,
-  paymentsEnabled: true,
-  premiumEnforced: true,
-};
+interface EntitlementState {
+  loading: boolean;
+  isPremium: boolean;
+  premiumUntil: Date | null;
+  trialUsed: boolean;
+}
+
+interface BillingFlags {
+  loading: boolean;
+  paymentsEnabled: boolean;
+  premiumEnforced: boolean;
+}
+
+const INITIAL_ENT: EntitlementState = { loading: true, isPremium: false, premiumUntil: null, trialUsed: false };
+// Fail open: no paywall and no Pay button if config is missing or unreadable.
+const INITIAL_FLAGS: BillingFlags = { loading: true, paymentsEnabled: false, premiumEnforced: false };
 
 /**
- * Live view of entitlements/{uid} plus config/billing. Both are written only
- * by the backend, so this hook is read-only and cannot be spoofed from the
- * client. UI gating is a convenience; the real enforcement lives in the
- * Cloud Functions, the AI gateway and the Storage rules.
+ * Live view of entitlements/{uid} (written ONLY by the backend: startTrial /
+ * bachsWebhook) plus the global billing switches in config/billing (readable by
+ * signed-in users, written only by Cloud Functions). UI gating is a convenience;
+ * real enforcement lives in the rules and server functions.
  */
 export function usePremium(): PremiumState {
   const currentUser = useStore(s => s.currentUser);
-  const [state, setState] = useState<PremiumState>(INITIAL);
+  const [ent, setEnt] = useState<EntitlementState>(INITIAL_ENT);
+  const [flags, setFlags] = useState<BillingFlags>(INITIAL_FLAGS);
 
   useEffect(() => {
     const uid = getAuth().currentUser?.uid;
     if (!currentUser || !uid) {
-      setState({ ...INITIAL, loading: false });
+      setEnt({ ...INITIAL_ENT, loading: false });
       return;
     }
 
-    setState(INITIAL);
-    let ent = { ready: false, until: null as Date | null, trialUsed: false };
-    let cfg = { ready: false, paymentsEnabled: true, premiumEnforced: true };
-
-    const publish = () => {
-      setState({
-        loading: !(ent.ready && cfg.ready),
-        isPremium: !cfg.premiumEnforced || (!!ent.until && ent.until.getTime() > Date.now()),
-        premiumUntil: ent.until,
-        trialUsed: ent.trialUsed,
-        paymentsEnabled: cfg.paymentsEnabled,
-        premiumEnforced: cfg.premiumEnforced,
-      });
-    };
-
-    const db = getFirestore();
-    const unsubEntitlement = onSnapshot(
-      doc(db, 'entitlements', uid),
+    setEnt(INITIAL_ENT);
+    return onSnapshot(
+      doc(getFirestore(), 'entitlements', uid),
       snap => {
         const data = snap.data();
-        ent = { ready: true, until: data?.premiumUntil?.toDate?.() ?? null, trialUsed: data?.trialUsed === true };
-        publish();
+        const until: Date | null = data?.premiumUntil?.toDate?.() ?? null;
+        setEnt({
+          loading: false,
+          isPremium: !!until && until.getTime() > Date.now(),
+          premiumUntil: until,
+          trialUsed: data?.trialUsed === true,
+        });
       },
       err => {
         console.error('[usePremium] entitlements read failed:', err);
-        ent = { ready: true, until: null, trialUsed: false };
-        publish();
+        setEnt({ ...INITIAL_ENT, loading: false }); // no doc / no access => not premium
       },
     );
-    const unsubConfig = onSnapshot(
-      doc(db, 'config', 'billing'),
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      setFlags({ ...INITIAL_FLAGS, loading: false });
+      return;
+    }
+
+    setFlags(INITIAL_FLAGS);
+    return onSnapshot(
+      doc(getFirestore(), 'config', 'billing'),
       snap => {
         const data = snap.data();
-        cfg = {
-          ready: true,
-          paymentsEnabled: data?.paymentsEnabled !== false,
-          premiumEnforced: data?.premiumEnforced !== false,
-        };
-        publish();
+        setFlags({
+          loading: false,
+          paymentsEnabled: data?.paymentsEnabled === true,
+          premiumEnforced: data?.premiumEnforced === true,
+        });
       },
       err => {
         console.error('[usePremium] billing config read failed:', err);
-        cfg = { ready: true, paymentsEnabled: true, premiumEnforced: true };
-        publish();
+        setFlags({ ...INITIAL_FLAGS, loading: false });
       },
     );
-
-    return () => { unsubEntitlement(); unsubConfig(); };
   }, [currentUser]);
 
-  return state;
+  return {
+    loading: ent.loading || flags.loading,
+    isPremium: ent.isPremium,
+    premiumUntil: ent.premiumUntil,
+    trialUsed: ent.trialUsed,
+    paymentsEnabled: flags.paymentsEnabled,
+    premiumEnforced: flags.premiumEnforced,
+  };
 }

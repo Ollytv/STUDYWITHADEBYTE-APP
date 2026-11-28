@@ -18,6 +18,7 @@ import { generateId } from '../utils/id';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../routes';
 import { usePremium } from '../hooks/usePremium';
+import PremiumGate from '../components/ui/PremiumGate';
 
 // ── Config ─────────────────────────────────────────────────────────────────
 const TYPE_CONFIG: Record<CourseMaterial['type'], {
@@ -84,7 +85,7 @@ function PreviewModal({ material, onClose }: { material: CourseMaterial; onClose
 }
 
 // ── Main component ─────────────────────────────────────────────────────────
-export default function Materials() {
+function MaterialsInner() {
   const { materials, addMaterial, deleteMaterial, loadData, activeSemester, activeAcademicYear, classes, currentUser } = useStore();
   const navigate = useNavigate();
   const { isPremium } = usePremium();
@@ -628,4 +629,14 @@ export default function Materials() {
       </Modal>
     </>
   );
+}
+
+// Premium gate: everything under Course Materials (files, notes and links) is Premium.
+// The hooks of the inner page only run for premium students. PDF and image uploads are
+// also locked on the server by the storage rules.
+export default function Materials() {
+  const { loading, isPremium } = usePremium();
+  if (loading) return <div className="min-h-screen bg-dark-950" />;
+  if (!isPremium) return <PremiumGate title="Course Materials" />;
+  return <MaterialsInner />;
 }

@@ -21,13 +21,14 @@ import {
   ShieldCheck,
   UserPlus,
   UsersRound,
-  X,
+  X, Lock,
 } from 'lucide-react';
 import type { Timestamp } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ROUTES } from '../routes';
 import { useStore } from '../hooks/useStore';
+import { usePremium } from '../hooks/usePremium';
 import './Messages.css';
 import VerifyEmailBanner from '../components/VerifyEmailBanner';
 import {
@@ -158,6 +159,11 @@ export default function Messages() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const navigate = useNavigate();
+  // Premium: starting new chats and creating/inviting to study groups need Premium.
+  // (Replying to chats and accepting invitations stay free.) The server enforces this too.
+  const { loading: premiumLoading, isPremium } = usePremium();
+  const locked = !premiumLoading && !isPremium;
+  const goPremium = () => navigate(ROUTES.app.premium);
   const reduceMotion = useReducedMotion();
   const [chatSearch, setChatSearch] = useState('');
   const [studentSearch, setStudentSearch] = useState('');
@@ -549,6 +555,9 @@ export default function Messages() {
     if (blockedUids.has(student.uid)) {
       return <button className="message-action" type="button" disabled><Ban size={14} /> Blocked</button>;
     }
+    if (locked) {
+      return <button className="message-action message-action-primary" type="button" onClick={goPremium}><Lock size={14} /> Connect <span className="message-pro-badge">PRO</span></button>;
+    }
     return <button className="message-action message-action-primary" type="button" onClick={() => runAction(() => sendConnectionRequest(student.uid), 'Connection request sent.')} disabled={busy}><UserPlus size={15} /> Connect</button>;
   }
 
@@ -564,6 +573,7 @@ export default function Messages() {
 
   async function createGroup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (locked) { setModal(null); goPremium(); return; }
     await runAction(async () => {
       const id = await createStudyGroup(groupName);
       setGroupName('');
@@ -576,6 +586,7 @@ export default function Messages() {
 
   async function inviteStudent(student: PublicStudentProfile) {
     if (!activeConversation) return;
+    if (locked) { goPremium(); return; }
     await runAction(() => inviteToStudyGroup(activeConversation, student.uid), `Invitation sent to @${student.username}.`);
     setInviteSearch('');
   }
@@ -615,12 +626,26 @@ export default function Messages() {
           <div className="flex shrink-0 items-center gap-2">
             {myProfile && <span className="hidden text-xs font-medium text-content-secondary sm:block">@{myProfile.username}</span>}
             <button className="message-icon-action" type="button" aria-label="Edit your public profile" title="Edit public profile" onClick={() => setModal('profile')}><Settings2 size={17} /></button>
-            {tab === 'groups' && <button className="message-action message-action-primary" type="button" onClick={() => setModal('new-group')}><Plus size={15} /><span className="hidden sm:inline">New group</span></button>}
+            {tab === 'groups' && <button className="message-action message-action-primary" type="button" onClick={() => (locked ? goPremium() : setModal('new-group'))}>{locked ? <Lock size={14} /> : <Plus size={15} />}<span className="hidden sm:inline">New group</span>{locked && <span className="message-pro-badge">PRO</span>}</button>}
           </div>
         </header>
 
+        {/* Everything below the header scrolls inside this box on phones, so the header never moves. */}
+        <div className="messages-body">
+
         {/* Shown only while the email is unverified: chat functions require a verified email. */}
         <VerifyEmailBanner />
+
+        {locked && (tab === 'discover' || tab === 'groups') && (
+          <div className="message-premium-note" role="note">
+            <Lock size={16} />
+            <p>
+              <strong>Premium feature.</strong> Starting new chats and creating or inviting to study groups need Premium.
+              You can still reply to chats and accept invitations for free.
+            </p>
+            <button type="button" className="message-action message-action-primary" onClick={goPremium}>See Premium</button>
+          </div>
+        )}
 
         <div className="message-tabs" role="tablist" aria-label="Message sections">
           {tabs.map((item) => {
@@ -660,7 +685,7 @@ export default function Messages() {
                   <div className="message-list-toolbar">
                     <label className="message-search-field"><Search size={16} /><input value={chatSearch} onChange={(event) => setChatSearch(event.target.value)} placeholder={tab === 'groups' ? 'Search study groups' : 'Search conversations'} aria-label="Search conversations" />{chatSearch && <button type="button" onClick={() => setChatSearch('')} aria-label="Clear search"><X size={14} /></button>}</label>
                     {tab === 'inbox' && <button className="message-icon-action" type="button" aria-label={showHidden ? 'Show inbox' : 'Show hidden conversations'} title={showHidden ? 'Show inbox' : 'Hidden conversations'} onClick={() => setShowHidden((value) => !value)}><Archive size={16} /></button>}
-                    {tab === 'groups' && <button className="message-icon-action sm:hidden" type="button" aria-label="Create study group" onClick={() => setModal('new-group')}><Plus size={18} /></button>}
+                    {tab === 'groups' && <button className="message-icon-action sm:hidden" type="button" aria-label="Create study group" onClick={() => (locked ? goPremium() : setModal('new-group'))}>{locked ? <Lock size={16} /> : <Plus size={18} />}</button>}
                   </div>
                   <div className="message-list-scroll">
                     {visibleConversations.map((conversation) => {
@@ -815,6 +840,7 @@ export default function Messages() {
         )}
 
         {error && <div className="message-error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="Dismiss error"><X size={15} /></button></div>}
+        </div>{/* /messages-body */}
       </div>
 
       {modal === 'profile' && (
