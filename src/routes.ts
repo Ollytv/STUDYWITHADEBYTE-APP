@@ -6,6 +6,7 @@ export const ROUTES = {
   contact: '/contact',
   privacy: '/privacy',
   terms: '/terms',
+  cookies: '/cookies',
   support: '/support',
   guides: '/guides',
   guideDetail: '/guides/:slug',
@@ -41,7 +42,7 @@ export const ROUTES = {
 
 export const PUBLIC_PATHS: string[] = [
   ROUTES.home, ROUTES.about, ROUTES.features, ROUTES.faq,
-  ROUTES.contact, ROUTES.privacy, ROUTES.terms, ROUTES.support,
+  ROUTES.contact, ROUTES.privacy, ROUTES.terms, ROUTES.cookies, ROUTES.support,
   ROUTES.guides,
 ];
 

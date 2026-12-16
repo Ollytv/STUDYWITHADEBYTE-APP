@@ -19,6 +19,7 @@ const ROUTES = [
   '/contact',
   '/privacy',
   '/terms',
+  '/cookies',
   '/guides',
   '/guides/active-recall-for-coding',
   '/guides/python-loops-made-easy',

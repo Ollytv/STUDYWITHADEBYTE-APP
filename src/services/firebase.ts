@@ -3,7 +3,8 @@ import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, enableIndexedDbPersistence } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import { getAnalytics } from 'firebase/analytics';
+import { getAnalytics, type Analytics } from 'firebase/analytics';
+import { hasAnalyticsConsent, onCookieConsentChange } from './cookieConsent';
 import { getMessaging, isSupported } from 'firebase/messaging';
 import { getFunctions } from 'firebase/functions';
 import { getDatabase } from 'firebase/database';
@@ -61,10 +62,21 @@ export const realtimeDb = import.meta.env.VITE_FIREBASE_DATABASE_URL
 //   https://www.googletagmanager.com   to script-src
 //   https://*.google-analytics.com     to connect-src
 // in public/_headers.
-export const analytics =
-  typeof window !== 'undefined' && import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
-    ? getAnalytics(app)
-    : null;
+// Consent-gated: nothing is requested from Google until the visitor has opted in to
+// analytics cookies (see cookieConsent.ts) AND a measurement ID is configured.
+// If they later switch analytics off, no new session is started after a reload.
+let analyticsInstance: Analytics | null = null;
+export function getAnalyticsIfConsented(): Analytics | null {
+  if (typeof window === 'undefined') return null;
+  if (!import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) return null;
+  if (!hasAnalyticsConsent()) return null;
+  if (!analyticsInstance) analyticsInstance = getAnalytics(app);
+  return analyticsInstance;
+}
+if (typeof window !== 'undefined' && !(window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__) {
+  getAnalyticsIfConsented();                               // already opted in on a previous visit
+  onCookieConsentChange(() => { getAnalyticsIfConsented(); }); // opts in during this visit
+}
 
 // ── FCM messaging ─────────────────────────────────────────────────────────────
 // FCM is only supported in secure contexts (HTTPS / localhost) with a real

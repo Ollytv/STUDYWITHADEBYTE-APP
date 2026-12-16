@@ -49,6 +49,7 @@ const FAQ      = lazy(() => import('./pages/public/FAQ'));
 const Contact  = lazy(() => import('./pages/public/PublicPages').then(m => ({ default: m.Contact })));
 const Privacy  = lazy(() => import('./pages/public/PublicPages').then(m => ({ default: m.Privacy })));
 const Terms    = lazy(() => import('./pages/public/PublicPages').then(m => ({ default: m.Terms })));
+const Cookies  = lazy(() => import('./pages/public/PublicPages').then(m => ({ default: m.Cookies })));
 const Support  = lazy(() => import('./pages/public/PublicPages').then(m => ({ default: m.Support })));
 const Guides       = lazy(() => import('./pages/public/Guides'));
 const GuideDetail  = lazy(() => import('./pages/public/GuideDetail'));
@@ -138,6 +139,7 @@ export default function App() {
               <Route path={ROUTES.contact}  element={<Contact />} />
               <Route path={ROUTES.privacy}  element={<Privacy />} />
               <Route path={ROUTES.terms}    element={<Terms />} />
+              <Route path={ROUTES.cookies}  element={<Cookies />} />
               <Route path={ROUTES.support}  element={<Support />} />
               <Route path={ROUTES.guides}      element={<Guides />} />
               <Route path={ROUTES.guideDetail} element={<GuideDetail />} />
@@ -156,10 +158,15 @@ export default function App() {
     return (
       <div className="app-shell bg-surface-base">
         <div className="app-scroll">
-          <Routes>
-            <Route path={ROUTES.onboarding} element={<Onboarding />} />
-            <Route path="*" element={<Navigate to={ROUTES.onboarding} replace />} />
-          </Routes>
+          <Suspense fallback={<SplashScreen />}>
+            <Routes>
+              <Route path={ROUTES.onboarding} element={<Onboarding />} />
+              <Route path={ROUTES.privacy}    element={<Privacy />} />
+              <Route path={ROUTES.terms}      element={<Terms />} />
+              <Route path={ROUTES.cookies}    element={<Cookies />} />
+              <Route path="*" element={<Navigate to={ROUTES.onboarding} replace />} />
+            </Routes>
+          </Suspense>
         </div>
         <InstallPrompt />
         <UpdateToast />
@@ -171,6 +178,10 @@ export default function App() {
   return (
     <Routes>
       <Route path={`${ROUTES.app.root}/*`} element={<MainApp />} />
+      {/* Legal pages stay reachable while signed in (cookie banner and consent links point here). */}
+      <Route path={ROUTES.privacy} element={<Suspense fallback={<SplashScreen />}><Privacy /></Suspense>} />
+      <Route path={ROUTES.terms}   element={<Suspense fallback={<SplashScreen />}><Terms /></Suspense>} />
+      <Route path={ROUTES.cookies} element={<Suspense fallback={<SplashScreen />}><Cookies /></Suspense>} />
       <Route path="*" element={<Navigate to={ROUTES.app.root} replace />} />
     </Routes>
   );

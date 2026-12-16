@@ -78,6 +78,10 @@ export interface Env {
   FIREBASE_PROJECT_ID: string;
   VITE_FIREBASE_PROJECT_ID: string; // the name wrangler.toml defines and auth.ts reads
 
+  // Optional: comma-separated extra origins allowed to call the API cross-origin
+  // (the web app itself is same-origin and never needs this).
+  ALLOWED_ORIGINS?: string;
+
   // Rate limiting
   AI_RATE_LIMIT_PER_MINUTE: string; // Cloudflare vars are always strings
   AI_VISION_RATE_LIMIT_PER_MINUTE: string;

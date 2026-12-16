@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../hooks/useStore';
 import { ROUTES } from '../routes';
+import ConsentFields, { EMPTY_CONSENT, validateConsent, type ConsentValue, type ConsentResult } from '../components/consent/ConsentFields';
+import { markUnderageBlocked, isUnderageBlocked } from '../services/consent';
+import { passwordProblem } from '../utils/sanitize';
 import { Eye, EyeOff, ChevronLeft, Mail, Lock, User } from 'lucide-react';
 
 // ── Pill input, matches the reference's rounded full-width field style ────────
@@ -53,20 +56,38 @@ export default function AuthScreen() {
   const [success, setSuccess]         = useState('');
   const [errors, setErrors]           = useState<Record<string, string>>({});
   const [globalErr, setGlobalErr]     = useState('');
+  const [consent, setConsent]         = useState<ConsentValue>(EMPTY_CONSENT);
+  const [consentErrors, setConsentErrors] = useState<ConsentResult['errors']>({});
+  const [tooYoung, setTooYoung]       = useState<boolean>(() => isUnderageBlocked());
 
-  const clearErrors = () => { setErrors({}); setGlobalErr(''); setSuccess(''); };
+  const clearErrors = () => { setErrors({}); setConsentErrors({}); setGlobalErr(''); setSuccess(''); };
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (mode === 'signup' && !fullName.trim()) e.fullName = 'Full name is required.';
     if (!email.trim())                         e.email    = 'Email address is required.';
     if (mode !== 'reset' && !password)         e.password = 'Password is required.';
-    if (mode !== 'reset' && password.length < 8 && password)
-                                               e.password = 'Password must be at least 8 characters.';
+    if (mode === 'signup' && password) {
+      const problem = passwordProblem(password, email);
+      if (problem) e.password = problem;
+    } else if (mode === 'login' && password && password.length > 128) {
+      e.password = 'Password is too long.';
+    }
     if (mode === 'signup' && password !== confirm)
                                                e.confirm  = 'Passwords do not match.';
     setErrors(e);
-    return Object.keys(e).length === 0;
+    let consentOk = true;
+    if (mode === 'signup') {
+      const result = validateConsent(consent);
+      setConsentErrors(result.errors);
+      if (result.ageBand === 'under13') {
+        // Too young: remember it on this device and stop. No account is created.
+        markUnderageBlocked();
+        setTooYoung(true);
+      }
+      consentOk = result.ok;
+    }
+    return Object.keys(e).length === 0 && consentOk;
   };
 
   const handleSubmit = async () => {
@@ -77,7 +98,12 @@ export default function AuthScreen() {
       if (mode === 'login') {
         await signIn(email, password);
       } else if (mode === 'signup') {
-        await signUp(email, password, fullName);
+        const result = validateConsent(consent);
+        if (!result.ok || !result.ageBand || result.ageBand === 'under13') return;
+        await signUp(email, password, fullName, {
+          ageBand: result.ageBand,
+          guardianConfirmed: consent.guardianConfirmed,
+        });
       } else {
         await resetPassword(email);
         setSuccess('Reset email sent. Check your inbox.');
@@ -195,7 +221,19 @@ export default function AuthScreen() {
                 }
               />
             )}
+            {mode === 'signup' && !tooYoung && (
+              <ConsentFields value={consent} onChange={setConsent} errors={consentErrors} idPrefix="signup-consent" />
+            )}
           </div>
+
+          {mode === 'signup' && tooYoung && (
+            <div className="mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20" role="alert">
+              <p className="text-xs text-red-400 font-body leading-relaxed">
+                Sorry, you need to be at least 13 years old to create a StudiByte account.
+                We have not saved any of the details you entered.
+              </p>
+            </div>
+          )}
 
           {mode === 'login' && (
             <div className="flex justify-end mt-2.5">
@@ -223,7 +261,7 @@ export default function AuthScreen() {
 
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || (mode === 'signup' && tooYoung)}
             className="w-full mt-6 py-4 rounded-full font-bold text-sm text-dark-950 flex items-center justify-center gap-2
                        disabled:opacity-50 transition-all touch-manipulation active:scale-[0.97]"
             style={{ background: loading ? 'rgba(34,197,94,0.5)' : 'linear-gradient(135deg, #22c55e, #16a34a)' }}
@@ -265,6 +303,12 @@ export default function AuthScreen() {
                   </>
                 )}
               </button>
+              <p className="text-[10px] text-dark-500 font-body text-center mt-2.5 leading-relaxed">
+                New here? We will ask for your date of birth and your agreement to the{' '}
+                <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-green-400 underline">Terms</a> and{' '}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-green-400 underline">Privacy Policy</a>{' '}
+                after you sign in.
+              </p>
             </>
           )}
 

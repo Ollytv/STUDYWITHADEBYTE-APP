@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { hasAdvertisingConsent, onCookieConsentChange } from '../services/cookieConsent';
 
 const ADSENSE_CLIENT = 'ca-pub-2809603575540112';
 const SCRIPT_ID = 'adsense-script';
@@ -30,7 +31,13 @@ const HIDE_CSS = `
   iframe[id^="google_ads_iframe"] { display: none !important; }
 `;
 
-export function useAdSense(enabled: boolean) {
+export function useAdSense(pageAllowsAds: boolean) {
+  // Ads only load after the visitor has opted in to advertising cookies, and stop
+  // being shown if they later withdraw that choice.
+  const [adConsent, setAdConsent] = useState<boolean>(() => hasAdvertisingConsent());
+  useEffect(() => onCookieConsentChange(c => setAdConsent(c?.advertising === true)), []);
+  const enabled = pageAllowsAds && adConsent;
+
   useEffect(() => {
     // scripts/prerender.mjs sets this flag so Google's ad script, ad iframes and
     // tracking markup are never captured into the static HTML.

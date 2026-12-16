@@ -23,12 +23,20 @@ import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../routes';
 import { usePremium } from '../hooks/usePremium';
 import PremiumGate from '../components/ui/PremiumGate';
+import { openExternalUrl } from '../utils/sanitize';
 
 // ── Markdown renderer ─────────────────────────────────────────────────────────
-function renderMarkdown(text: string): string {
+// SECURITY: the output of this function is injected with dangerouslySetInnerHTML,
+// and the input is untrusted (AI output can be steered by text hidden inside an
+// uploaded PDF or image — "prompt injection"). Every character of the input is
+// HTML-escaped FIRST; only then are the markdown patterns turned into tags. The
+// tags and attributes are all produced here (static classes only), so no input
+// can introduce its own markup, attribute or event handler.
+function renderMarkdown(raw: string): string {
+  const text = escHtml(raw);
   return text
     .replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
-      `<pre class="ai-code-block"><code class="language-${lang || 'text'}">${escHtml(code.trim())}</code></pre>`
+      `<pre class="ai-code-block"><code class="language-${lang || 'text'}">${code.trim()}</code></pre>`
     )
     .replace(/`([^`]+)`/g, '<code class="ai-inline-code">$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
@@ -61,7 +69,12 @@ function renderMarkdown(text: string): string {
 }
 
 function escHtml(s: string): string {
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatBytes(bytes: number): string {
@@ -98,7 +111,7 @@ function TypingDots() {
 function AttachmentChip({ attachment }: { attachment: ChatAttachment }) {
   return (
     <button
-      onClick={() => window.open(attachment.storageUrl, '_blank')}
+      onClick={() => openExternalUrl(attachment.storageUrl)}
       className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-black/20 border border-white/10 mb-2 max-w-full touch-manipulation hover:bg-black/30 transition-colors"
     >
       {attachment.kind === 'image' ? (

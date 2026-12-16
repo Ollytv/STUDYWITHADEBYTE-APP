@@ -15,6 +15,8 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import { cleanLine, passwordProblem } from '../utils/sanitize';
+import { recordAccountConsent, type AgeBand } from './consent';
 
 export type AuthUser = User;
 
@@ -44,8 +46,8 @@ async function bestEffort(label: string, task: () => Promise<unknown>): Promise<
 // Applied here (service layer) as a second line of defence after UI validation.
 const EMAIL_REGEX  = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_EMAIL_LEN    = 254;  // RFC 5321
-const MIN_PASSWORD_LEN = 8;    // OWASP recommendation
-const MAX_PASSWORD_LEN = 128;  // prevent DoS via bcrypt long-password attack
+// Password rules live in utils/sanitize.ts (passwordProblem). The password is hashed by
+// Firebase Authentication on Google's servers; this app never stores or logs it.
 const MAX_NAME_LEN     = 100;
 
 function validateEmail(email: string): void {
@@ -55,11 +57,9 @@ function validateEmail(email: string): void {
   if (!EMAIL_REGEX.test(trimmed))       throw new AuthValidationError('Please enter a valid email address.');
 }
 
-function validatePassword(password: string): void {
-  if (password.length < MIN_PASSWORD_LEN)
-    throw new AuthValidationError(`Password must be at least ${MIN_PASSWORD_LEN} characters.`);
-  if (password.length > MAX_PASSWORD_LEN)
-    throw new AuthValidationError('Password is too long.');
+function validatePassword(password: string, email: string): void {
+  const problem = passwordProblem(password, email);
+  if (problem) throw new AuthValidationError(problem);
 }
 
 function validateFullName(name: string): void {
@@ -73,18 +73,25 @@ function validateFullName(name: string): void {
 // ── Sanitise a string for safe storage ───────────────────────────────────────
 // Strips leading/trailing whitespace and collapses internal runs of whitespace.
 function sanitise(value: string): string {
-  return value.trim().replace(/\s+/g, ' ');
+  // Also strips control, zero-width and bidi-override characters (name spoofing).
+  return cleanLine(value, MAX_NAME_LEN);
 }
 
 // ── Sign Up ───────────────────────────────────────────────────────────────────
+export interface SignUpConsent {
+  ageBand: Exclude<AgeBand, 'under13'>;
+  guardianConfirmed: boolean;
+}
+
 export async function signUp(
   email: string,
   password: string,
-  fullName: string
+  fullName: string,
+  consent?: SignUpConsent,
 ): Promise<AuthUser> {
   // Validate all inputs before any Firebase call
   validateEmail(email);
-  validatePassword(password);
+  validatePassword(password, email);
   validateFullName(fullName);
 
   const safeEmail    = email.trim().toLowerCase();
@@ -114,6 +121,12 @@ export async function signUp(
       institution: 'POLYIBADAN',
     }),
   );
+
+  // Record the age group + terms acceptance. If this write fails the first screen
+  // after sign-up asks for it again, so consent is never silently skipped.
+  if (consent) {
+    await bestEffort('record consent', () => recordAccountConsent(cred.user.uid, consent));
+  }
 
   return cred.user;
 }

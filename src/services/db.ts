@@ -5,6 +5,7 @@ import {
   onSnapshot, Unsubscribe,
 } from 'firebase/firestore';
 import { db as firestore, auth } from './firebase';
+import { cleanLine } from '../utils/sanitize';
 import {
   CourseClass, AttendanceRecord, StudentProfile,
   AppSettings, GPACourse, Assignment, StudySession, CourseMaterial,
@@ -219,9 +220,11 @@ export async function saveProfile(profile: StudentProfile): Promise<void> {
   const profileToSave: StudentProfile = {
     ...profile,
     avatar:       avatarUrl,
-    fullName:     truncate(profile.fullName,     LIMITS.fullName),
-    department:   truncate(profile.department,   LIMITS.department),
-    matricNumber: truncate(profile.matricNumber, LIMITS.matricNumber),
+    // cleanLine strips control / zero-width / bidi-override characters and
+    // collapses whitespace; truncate keeps the existing per-field limits.
+    fullName:     truncate(cleanLine(profile.fullName,     LIMITS.fullName),     LIMITS.fullName),
+    department:   truncate(cleanLine(profile.department,   LIMITS.department),   LIMITS.department),
+    matricNumber: truncate(cleanLine(profile.matricNumber, LIMITS.matricNumber), LIMITS.matricNumber),
     ...(profile.cgpaScale !== undefined
       ? { cgpaScale: Number(profile.cgpaScale) as StudentProfile['cgpaScale'] }
       : {}),

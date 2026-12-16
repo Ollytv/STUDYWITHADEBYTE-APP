@@ -31,3 +31,31 @@ dist-ssr
 # Local Netlify folder
 .netlify
 .dev.vars 
+
+# ── Secrets & signing material — NEVER commit these ──────────────────────────
+.env.*
+!.env.example
+firebase-functions/.env
+firebase-functions/.env.*
+.dev.vars
+*.keystore
+*.jks
+*.pem
+*.p12
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# ── Build output / binaries ──────────────────────────────────────────────────
+*.apk
+*.aab
+*.idsig
+build/
+.gradle/
+lib/
+firebase-functions/lib/
+*.tsbuildinfo
+.wrangler/
+
+# ── Local tooling ────────────────────────────────────────────────────────────
+firebase-debug.log*
+

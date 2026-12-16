@@ -80,8 +80,8 @@ export function usePremium(): PremiumState {
         const data = snap.data();
         setFlags({
           loading: false,
-          paymentsEnabled: data?.paymentsEnabled === true,
-          premiumEnforced: data?.premiumEnforced === true,
+          paymentsEnabled: data?.paymentsEnabled !== false, // same default as the server: on unless explicitly false
+          premiumEnforced: data?.premiumEnforced !== false, // same default as the server: on unless explicitly false
         });
       },
       err => {

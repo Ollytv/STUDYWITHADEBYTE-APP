@@ -10,6 +10,7 @@ import PullToRefresh from '../components/ui/PullToRefresh';
 import { CourseMaterial } from '../types';
 import { getStorageWarning, getStorageUsage, uploadCourseMaterial, StorageUploadError } from '../services/materialStorage';
 import { Modal } from '../components/ui/Modal';
+import { cleanLine, cleanMultiline, safeHttpUrl, openExternalUrl } from '../utils/sanitize';
 import { Input, Select, TextArea } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -73,7 +74,7 @@ function PreviewModal({ material, onClose }: { material: CourseMaterial; onClose
           <div className="bg-dark-800 border border-white/5 rounded-2xl p-5 flex flex-col items-center gap-4">
             <ExternalLink size={28} className="text-green-400" />
             <p className="text-sm font-body text-dark-300 text-center break-all">{material.content}</p>
-            <button onClick={() => window.open(material.content, '_blank')}
+            <button onClick={() => openExternalUrl(material.content)}
               className="px-6 py-3 rounded-2xl bg-green-500 text-dark-950 font-display font-semibold text-sm touch-manipulation">
               Open Link
             </button>
@@ -234,6 +235,12 @@ function MaterialsInner() {
       setUploadError('Please enter content before saving.');
       return;
     }
+    // Links must be real web addresses. Anything else (javascript:, data:, file: ...)
+    // is rejected so a saved "link" can never run code when it is opened.
+    if (form.type === 'link' && !safeHttpUrl(form.content)) {
+      setUploadError('Please enter a valid link starting with http:// or https://');
+      return;
+    }
 
     setUploadStatus('uploading');
     setUploadProgress(0);
@@ -246,7 +253,9 @@ function MaterialsInner() {
       // For file types (pdf/image), upload the real File to Firebase Storage
       // and use the download URL as `content`. Text/link types keep using
       // the typed content directly — nothing to upload.
-      let uploadedContent = form.content.trim();
+      let uploadedContent = form.type === 'link'
+        ? (safeHttpUrl(form.content) ?? '')
+        : isTextType ? cleanMultiline(form.content, 20000) : form.content.trim();
       if (isFileType) {
         if (!currentUser) throw new Error('You must be signed in to upload a material.');
         if (!selectedFile) throw new Error('Please select a file to upload.');
@@ -262,7 +271,7 @@ function MaterialsInner() {
 
       const material: CourseMaterial = {
         id,
-        name:         form.name.trim(),
+        name:         cleanLine(form.name, 200),
         courseCode:   form.courseCode,
         courseName:   linkedClass?.courseName || form.courseName,
         type:         form.type,
@@ -314,7 +323,7 @@ function MaterialsInner() {
   };
 
   const handleDownload = (m: CourseMaterial) => {
-    if (m.type === 'link') { window.open(m.content, '_blank'); return; }
+    if (m.type === 'link') { openExternalUrl(m.content); return; }
     const a = document.createElement('a');
     a.href = m.content;
     a.download = m.name;
@@ -456,7 +465,7 @@ function MaterialsInner() {
                         </button>
                       )}
                       {m.type === 'link' && (
-                        <button onClick={() => window.open(m.content, '_blank')}
+                        <button onClick={() => openExternalUrl(m.content)}
                           className="p-2 rounded-xl hover:bg-white/8 text-dark-400 hover:text-white transition-colors touch-manipulation">
                           <ExternalLink size={15} />
                         </button>

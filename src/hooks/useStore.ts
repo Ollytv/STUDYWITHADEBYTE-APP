@@ -7,7 +7,7 @@ import {
   DEFAULT_PROGRAM_LEVEL, DEFAULT_CGPA_SCALE,
 } from '../types';
 import * as db from '../services/db';
-import { signUp as fbSignUp, signIn as fbSignIn, signOut as fbSignOut, resetPassword as fbResetPassword, signInWithGoogle as fbSignInWithGoogle, onAuthChange, completeGoogleRedirect, AuthUser } from '../services/auth';
+import { signUp as fbSignUp, signIn as fbSignIn, signOut as fbSignOut, resetPassword as fbResetPassword, signInWithGoogle as fbSignInWithGoogle, onAuthChange, completeGoogleRedirect, AuthUser, type SignUpConsent } from '../services/auth';
 import { generateId } from '../utils/id';
 
 type AppSettingsExtended = AppSettings & { pin?: string };
@@ -76,7 +76,7 @@ interface AppState {
 
   // ── Auth actions ───────────────────────────────────────────────────────────
   initAuth: () => () => void;
-  signUp: (email: string, password: string, fullName: string) => Promise<void>;
+  signUp: (email: string, password: string, fullName: string, consent?: SignUpConsent) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -228,10 +228,10 @@ export const useStore = create<AppState>()(
       },
 
       // ── signUp ────────────────────────────────────────────────────────────
-      signUp: async (email, password, fullName) => {
+      signUp: async (email, password, fullName, consent) => {
         set({ authError: '' });
         try {
-          await fbSignUp(email.trim(), password, fullName.trim());
+          await fbSignUp(email.trim(), password, fullName.trim(), consent);
           // onAuthChange fires automatically → sets currentUser, hasProfile=false → Onboarding
         } catch (e) {
           const msg = friendlyAuthError(e, 'signUp');

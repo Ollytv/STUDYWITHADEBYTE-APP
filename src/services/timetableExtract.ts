@@ -69,7 +69,8 @@ async function prepareFile(file: File): Promise<File> {
   }
 }
 
-function friendly(status: number, serverMessage?: string): string {
+function friendly(status: number, serverMessage?: string, code?: string): string {
+  if (code === 'premium_required') return 'Importing a timetable from a file uses the AI assistant, which is a Premium feature. Open More, then Premium to start your free trial, or add your classes manually.';
   if (status === 429) return 'The AI service is busy right now. Please wait a moment and try again.';
   if (status === 401 || status === 403) return 'Authentication error. Please refresh the page and try again.';
   if (status === 404 || status === 405) return 'The AI endpoint was not found. If you are running locally, start the app with "npm run dev:full" so /api/ai-chat is served.';
@@ -109,12 +110,12 @@ async function callOnce(
     clearTimeout(timer);
   }
 
-  let data: { text?: string; error?: string } = {};
+  let data: { text?: string; error?: string; code?: string } = {};
   try { data = await res.json(); } catch { /* handled below */ }
 
   if (!res.ok || data.error) {
-    console.error('[timetableExtract] gateway error', { status: res.status, error: data.error });
-    throw Object.assign(new TimetableExtractError(friendly(res.status, data.error)), { status: res.status });
+    console.error('[timetableExtract] gateway error', { status: res.status, error: data.error, code: data.code });
+    throw Object.assign(new TimetableExtractError(friendly(res.status, data.error, data.code)), { status: res.status });
   }
   if (!data.text || !data.text.trim()) {
     throw Object.assign(new TimetableExtractError(friendly(500)), { status: 500 });

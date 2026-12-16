@@ -13,6 +13,7 @@ import { Input, Select } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { requestNotificationPermission } from '../services/notifications';
 import { exportAllData, clearAllData } from '../services/db';
+import { openCookieSettings } from '../services/cookieConsent';
 import { uploadProfilePicture, StorageUploadError } from '../services/materialStorage';
 import { StudentProfile, ProgramLevel, Semester, PROGRAM_LEVEL_META, DEFAULT_PROGRAM_LEVEL, CGPA_SCALE_OPTIONS, DEFAULT_CGPA_SCALE, CgpaScale } from '../types';
 
@@ -460,22 +461,22 @@ export default function Settings() {
 Last updated: ${new Date().toLocaleDateString()}
 
 1. DATA COLLECTION
-StudiByte collects information you provide directly including your name, email address, department, program level, and academic data such as timetables, assignments, GPA records, and attendance. We also collect usage data to improve app performance.
+StudiByte collects information you provide directly including your name, email address, department, program level, and academic data such as timetables, assignments, GPA records, and attendance. If you allow analytics cookies we also collect usage data to improve app performance. At sign-up we check your age and store only your age group and a record that you accepted our Terms and Privacy Policy, not your date of birth.
 
 2. FIREBASE AUTHENTICATION
 We use Firebase Authentication by Google to manage user accounts securely. Your login credentials are handled by Firebase and are never stored directly on our servers. Firebase uses industry-standard encryption.
 
-3. ANALYTICS TRACKING
-We use Firebase Analytics to understand how students use StudiByte. This helps us improve features and user experience. Analytics data is anonymized and aggregated.
+3. ANALYTICS (ONLY WITH YOUR PERMISSION)
+If you allow analytics cookies, we use Google Analytics for Firebase to understand how students use StudiByte. It is off until you opt in, and you can change your choice at any time under Settings > Cookie settings.
 
-4. ADMOB ADVERTISING
-StudiByte may use Google AdMob to display relevant advertisements. AdMob may use device identifiers and usage data to serve personalized ads. You can opt out of personalized ads in your device settings.
+4. ADVERTISING (ONLY WITH YOUR PERMISSION)
+Some public web pages may show Google AdSense ads, and only if you accept advertising cookies. No ads are shown inside the signed-in app. You can change your choice under Settings > Cookie settings or manage ads at adssettings.google.com.
 
 5. DATA PROTECTION
-Your academic data is stored securely using Firebase Firestore with strict security rules. Only you can access your personal data. We do not sell your information to third parties.
+Your academic data is stored securely using Firebase Firestore with strict security rules. Only you can access your personal data. We do not sell your information. It is shared only with the service providers needed to run StudiByte (Google Firebase, and the AI providers when you use the AI assistant).
 
-6. ACCOUNT & LOGIN
-Your account data is protected by Firebase Authentication. You can delete your account at any time from the Settings screen. Upon deletion, all your data will be permanently removed.
+6. ACCOUNT, CHILDREN & DELETION
+You must be at least 13 to create an account, and under-18s need a parent or guardian's permission. You can erase your data at any time with Reset All Data in Settings. To delete your account completely, email support@adebyte.tech and we will do it within 30 days.
 
 7. CONTACT
 For privacy concerns, contact: support@adebyte.tech
@@ -677,6 +678,9 @@ A: Yes. All data is secured using Firebase with encrypted connections and strict
                 onClick={() => setModal(item.key as any)} />
             </div>
           ))}
+          <Divider />
+          <Row icon={<Shield size={16} />} label="Cookie settings" sub="Analytics and advertising choices"
+            iconBg="rgba(52,211,153,0.1)" onClick={openCookieSettings} />
         </Section>
 
         {/* ── DATA ── */}
@@ -730,13 +734,13 @@ A: Yes. All data is secured using Firebase with encrypted connections and strict
         <LegalH2 color="#34d399">2. Firebase Authentication</LegalH2>
         <LegalP>We use Firebase Authentication by Google to manage user accounts securely. Your credentials are handled by Firebase using industry-standard encryption and are never stored on our servers directly.</LegalP>
         <LegalH2 color="#34d399">3. Analytics Tracking</LegalH2>
-        <LegalP>We use Firebase Analytics to understand how students interact with StudiByte. This data is anonymized and helps us improve features. No personally identifiable data is shared with analytics providers.</LegalP>
+        <LegalP>If you allow analytics cookies, we use Google Analytics for Firebase to understand how students use StudiByte. It is off until you opt in, and you can change your choice any time under Cookie settings in this screen.</LegalP>
         <LegalH2 color="#34d399">4. AdMob Advertising</LegalH2>
-        <LegalP>StudiByte may use Google AdMob to display relevant advertisements. AdMob may use device identifiers to serve personalized ads. You can opt out of personalized ads in your device settings under Google → Ads.</LegalP>
+        <LegalP>Some public web pages may show Google AdSense ads, and only if you accept advertising cookies. No ads are shown inside the signed-in app. You can manage personalised ads at adssettings.google.com.</LegalP>
         <LegalH2 color="#34d399">5. Data Protection</LegalH2>
-        <LegalP>Your data is stored securely in Firebase Firestore with strict security rules. Only authenticated users can access their own data. We do not sell, rent, or share your personal information with third parties.</LegalP>
+        <LegalP>Your data is stored securely in Firebase Firestore with strict security rules. Only authenticated users can access their own data. We do not sell or rent your personal information. It is shared only with the service providers needed to run StudiByte (Google Firebase, and the AI providers when you use the AI assistant).</LegalP>
         <LegalH2 color="#34d399">6. Account & Login</LegalH2>
-        <LegalP>Your account is protected by Firebase Authentication. You may delete your account at any time from Settings. All associated data will be permanently removed within 30 days.</LegalP>
+        <LegalP>Your account is protected by Firebase Authentication. You must be at least 13 to create an account, and under-18s need a parent or guardian's permission. You can erase your data at any time with Reset All Data in Settings. To delete your account completely, email support@adebyte.tech and we will do it within 30 days.</LegalP>
         <LegalH2 color="#34d399">7. Contact</LegalH2>
         <LegalP>For any privacy concerns or data requests, contact us at support@adebyte.tech. We will respond within 48 hours.</LegalP>
       </LegalModal>

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { Mail, MessageSquare, Clock, ArrowRight, HelpCircle, FileText } from 'lucide-react';
 import PublicLayout from '../../components/public/PublicLayout';
+import { openCookieSettings } from '../../services/cookieConsent';
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -112,7 +113,7 @@ export function Contact() {
 
 // ── Privacy ───────────────────────────────────────────────────────────────────
 // Update these dates when the policy text actually changes (they used to show today's date automatically).
-const PRIVACY_LAST_UPDATED = '29 October 2026';
+const PRIVACY_LAST_UPDATED = '5 December 2026';
 
 export function Privacy() {
   const sections = [
@@ -120,7 +121,7 @@ export function Privacy() {
       title: 'What data StudiByte collects',
       content: `When you create a StudiByte account, we collect your email address and full name. These are used solely to create and identify your account. We do not collect any information beyond what you voluntarily enter into the platform — your timetable, GPA records, attendance history, assignment details, and uploaded materials are all data you create and control.
 
-We do not collect device information beyond what Firebase Authentication requires for secure login. We do not collect location data. StudiByte itself does not use tracking cookies or analytics that identify individual users. Cookies set by Google on our public pages for advertising are described in the “Advertising and cookies” section below.`,
+We do not collect device information beyond what Firebase Authentication requires for secure login. We do not collect location data. We only use analytics or advertising cookies if you choose to allow them in the cookie banner, and you can change that choice at any time. See the “Advertising and cookies” section below and our Cookie Policy for details.\n\nWhen you create an account we also ask for your date of birth to check your age. We keep only the result (your age group) and a record that you accepted our Terms and Privacy Policy, not your exact date of birth.`,
     },
     {
       title: 'How your data is stored',
@@ -142,11 +143,15 @@ Conversations are saved to your Firestore account so you can revisit them, and y
     },
     {
       title: 'Advertising and cookies',
-      content: `Our public pages — for example the homepage, Features, FAQ, About, and the study guides — may display ads served by Google AdSense. Google and its partners use cookies and similar technologies to serve ads based on your visits to this site and other websites. You can opt out of personalised advertising at adssettings.google.com, and you can learn more about how Google uses data from sites that use its services at policies.google.com/technologies/ads.\n\nAds are not shown inside the signed-in StudiByte app, and we do not give advertisers access to your account or academic data.`,
+      content: `Our public pages — for example the homepage, Features, FAQ, About, and the study guides — may display ads served by Google AdSense, but only if you have accepted advertising cookies in our cookie banner. If you decline, no advertising cookies are set. Google and its partners use cookies and similar technologies to serve ads based on your visits to this site and other websites. You can opt out of personalised advertising at adssettings.google.com, and you can learn more about how Google uses data from sites that use its services at policies.google.com/technologies/ads.\n\nAds are not shown inside the signed-in StudiByte app, and we do not give advertisers access to your account or academic data.`,
+    },
+    {
+      title: 'Children and young people',
+      content: `StudiByte is built for students. You must be at least 13 years old to create an account, and we do not knowingly collect personal data from children under 13. If you are under 18, you may only use StudiByte with the permission of a parent or guardian, and we ask you to confirm this when you sign up. If you believe a child under 13 has created an account, please contact us and we will delete it.\n\nWe do not show advertising inside the signed-in app, and we do not use your data to profile you.`,
     },
     {
       title: 'Data deletion',
-      content: `You can delete your StudiByte account at any time from the Settings page. Deleting your account permanently removes your profile, timetable, GPA records, attendance history, assignments, materials, and all other data from our systems. We do not retain copies of deleted user data and do not archive deleted accounts.`,
+      content: `You can erase your timetable, GPA records, attendance history, assignments and materials at any time with Reset All Data in Settings. To delete your account completely, email support@adebyte.tech and we will remove it within 30 days. We do not retain copies of deleted user data and do not archive deleted accounts.`,
     },
     {
       title: 'Changes to this policy',
@@ -197,13 +202,17 @@ Conversations are saved to your Firestore account so you can revisit them, and y
 }
 
 // ── Terms ─────────────────────────────────────────────────────────────────────
-const TERMS_LAST_UPDATED = '29 October 2026';
+const TERMS_LAST_UPDATED = '5 December 2026';
 
 export function Terms() {
   const sections = [
     {
       title: 'Acceptance of terms',
       content: 'By creating a StudiByte account or using the platform, you agree to these terms of service. If you do not agree to these terms, do not use StudiByte. These terms apply to all users of the platform regardless of how the platform is accessed.',
+    },
+    {
+      title: 'Who can use StudiByte',
+      content: 'You must be at least 13 years old to create a StudiByte account. If you are under 18, you confirm that a parent or guardian has read these terms and our Privacy Policy and agrees to you using StudiByte. We may close accounts that we reasonably believe were opened in breach of this section.',
     },
     {
       title: 'Account registration',
@@ -283,6 +292,89 @@ We reserve the right to suspend or terminate accounts that violate these terms.`
     </PublicLayout>
   );
 }
+
+// ── Cookies ───────────────────────────────────────────────────────────────────
+const COOKIES_LAST_UPDATED = '5 December 2026';
+
+export function Cookies() {
+  const sections = [
+    {
+      title: 'What this policy covers',
+      content: `Like most websites and apps, StudiByte stores small pieces of information on your device. These are cookies and similar technologies such as local storage and IndexedDB. This policy explains what we use them for and how you can control them.`,
+    },
+    {
+      title: 'Essential storage (always on)',
+      content: `These are needed for StudiByte to work, so they do not need your consent:\n\n• Your sign-in session, managed by Firebase Authentication, so you stay signed in.\n• Your app settings and theme, saved on your device (for example in local storage).\n• An offline cache and a service worker so the app loads quickly and works without a connection.\n• Your cookie choice, so we do not ask you on every visit.\n• A push-notification token, only if you turn on class reminders.\n\nYou can clear these in your browser settings, but you will be signed out and the app may not work properly.`,
+    },
+    {
+      title: 'Analytics (only if you allow it)',
+      content: `If we switch on analytics, we use Google Analytics for Firebase to understand which features are used so we can improve StudiByte. It is off by default and starts only after you choose Accept all or turn Analytics on in Customise. If analytics is not enabled in your version of the app, nothing is collected.`,
+    },
+    {
+      title: 'Advertising (only if you allow it)',
+      content: `Some public pages, such as the homepage, Features, FAQ, About and the study guides, may show ads from Google AdSense. Google and its partners may set cookies to show and measure ads. These load only after you choose Accept all or turn Advertising on in Customise. We do not show ads inside the signed-in app.\n\nYou can also manage personalised ads at adssettings.google.com and learn more at policies.google.com/technologies/ads.`,
+    },
+    {
+      title: 'Changing your mind',
+      content: `You can change your choice at any time using the Cookie settings button below, or the link in the footer of our public pages or in Settings inside the app. You can also block or delete cookies in your browser. If you withdraw consent for advertising or analytics, reload the page so the change takes full effect.`,
+    },
+    {
+      title: 'Children',
+      content: `Advertising and analytics cookies are never loaded for signed-in users, and you must be at least 13 to create an account. See our Privacy Policy for more about young people and StudiByte.`,
+    },
+  ];
+
+  return (
+    <PublicLayout
+      title="StudiByte Cookie Policy — Cookies and Local Storage We Use"
+      description="StudiByte cookie policy: the essential storage we use, optional analytics and advertising cookies, and how to change your choices at any time."
+    >
+      <div className="max-w-2xl mx-auto px-5">
+        <section className="py-16">
+          <SectionLabel>Cookie Policy</SectionLabel>
+          <motion.h1 className="text-[2rem] font-black text-white font-display mb-3 leading-tight"
+            style={{ letterSpacing: '-1px' }}
+            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            Cookies, in plain English.
+          </motion.h1>
+          <motion.p className="text-sm text-dark-400 font-body leading-relaxed"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
+            Last updated: {COOKIES_LAST_UPDATED}
+          </motion.p>
+        </section>
+
+        <div className="space-y-8 pb-10">
+          {sections.map(s => (
+            <motion.section key={s.title}
+              initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }} transition={{ delay: 0.04 }}>
+              <h2 className="text-base font-bold text-white font-display mb-3">{s.title}</h2>
+              {s.content.split('\n\n').map((para, pi) => (
+                <p key={pi} className="text-sm text-dark-400 font-body leading-relaxed mb-3 whitespace-pre-line">{para}</p>
+              ))}
+            </motion.section>
+          ))}
+        </div>
+
+        <div className="pb-16">
+          <button
+            type="button"
+            onClick={openCookieSettings}
+            className="px-5 py-3 rounded-2xl font-bold text-sm text-dark-950 touch-manipulation"
+            style={{ background: 'linear-gradient(135deg, #22c55e, #16a34a)' }}
+          >
+            Cookie settings
+          </button>
+          <p className="text-xs text-dark-600 font-body mt-4">
+            Questions? <Link to="/contact" className="text-green-400 hover:text-green-300">Contact us</Link> or read our{' '}
+            <Link to="/privacy" className="text-green-400 hover:text-green-300">Privacy Policy</Link>.
+          </p>
+        </div>
+      </div>
+    </PublicLayout>
+  );
+}
+
 
 // ── Support ───────────────────────────────────────────────────────────────────
 export function Support() {

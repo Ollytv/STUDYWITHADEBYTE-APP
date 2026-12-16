@@ -6,6 +6,7 @@
 // Every public page renders inside this — zero duplication.
 
 import { useEffect, useState, useRef } from 'react';
+import { openCookieSettings } from '../../services/cookieConsent';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, ChevronDown, Menu, X } from 'lucide-react';
@@ -217,12 +218,17 @@ export function PublicFooter() {
             {[
               { label: 'Privacy', to: '/privacy' },
               { label: 'Terms',   to: '/terms'   },
+              { label: 'Cookies', to: '/cookies' },
             ].map(l => (
               <Link key={l.to} to={l.to}
                 className="block text-[11px] text-dark-500 hover:text-dark-300 transition-colors font-body mb-0.5">
                 {l.label}
               </Link>
             ))}
+            <button type="button" onClick={openCookieSettings}
+              className="block text-left text-[11px] text-dark-500 hover:text-dark-300 transition-colors font-body mb-0.5">
+              Cookie settings
+            </button>
           </div>
         </div>
       </div>

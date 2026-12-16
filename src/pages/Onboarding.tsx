@@ -1,11 +1,13 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { BookOpen, CalendarDays, CheckCircle, Bell, ArrowRight, Sparkles } from 'lucide-react';
 import { useStore } from '../hooks/useStore';
 import { Input, Select } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { ProgramLevel, PROGRAM_LEVEL_META, DEFAULT_PROGRAM_LEVEL } from '../types';
 import { requestNotificationPermission } from '../services/notifications';
+import { getAccountConsent } from '../services/consent';
+import ConsentGate from './ConsentGate';
 
 const DEPARTMENTS = [
   'Computer Science','Business Administration','Accountancy',
@@ -24,7 +26,7 @@ const slides = [
   { icon: Bell,        title: 'Stay on Top\nof Everything',      sub: 'Assignments, study timer, class reminders — all in one premium app.', color: 'from-orange-500/15 to-amber-600/5',   accent: '#f97316', iconBg: 'rgba(249,115,22,0.12)',  iconBorder: 'rgba(249,115,22,0.25)' },
 ];
 
-export default function Onboarding() {
+function OnboardingFlow() {
   const { updateSettings, saveProfile } = useStore();
 
   const [step, setStep]             = useState(0);
@@ -240,4 +242,30 @@ export default function Onboarding() {
       </div>
     </div>
   );
+}
+
+// ── Consent gate ──────────────────────────────────────────────────────────────
+// New accounts must have an age check + terms agreement on record before onboarding.
+// If the record cannot be read we ask again (fail closed) — only brand-new accounts
+// ever reach this screen, so returning users are never affected.
+export default function Onboarding() {
+  const { currentUser } = useStore();
+  const [state, setState] = useState<'checking' | 'needed' | 'ok'>('checking');
+  const uid = currentUser?.uid;
+
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+    setState('checking');
+    getAccountConsent(uid)
+      .then(c => { if (!cancelled) setState(c ? 'ok' : 'needed'); })
+      .catch(() => { if (!cancelled) setState('needed'); });
+    return () => { cancelled = true; };
+  }, [uid]);
+
+  if (!uid || state === 'checking') {
+    return <div className="min-h-screen bg-dark-950" aria-busy="true" />;
+  }
+  if (state === 'needed') return <ConsentGate uid={uid} onDone={() => setState('ok')} />;
+  return <OnboardingFlow />;
 }
